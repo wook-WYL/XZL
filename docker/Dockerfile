@@ -165,13 +165,12 @@ RUN printf '%s\n' \
     >> "/home/${USERNAME}/.bashrc" \
     && chown "${USERNAME}:${USERNAME}" "/home/${USERNAME}/.bashrc"
 
-# colcon 默认参数：symlink-install 便于 Python 代码热更新。
-# 注意：cmake 参数统一由 scripts/lib/build_in_container.sh 传入，避免两处重复定义。
+# colcon 配置目录：只创建目录，**不写 defaults.yaml**。
+# 教训：曾在此写入 `build.symlink-install: true` 作为开发默认值，
+#       结果部署构建显式关闭 symlink-install 也无效（defaults 优先级高于命令行缺省值），
+#       导致 install/ 内仍是符号链接，回滚只能回滚"编译产物"而回不回滚代码与配置。
+#       现在统一由脚本显式传参（开发用 symlink，部署用 copy），不走隐式默认。
 RUN mkdir -p "${COLCON_HOME}" \
-    && printf '%s\n' \
-    'build:' \
-    '  symlink-install: true' \
-    > "${COLCON_HOME}/defaults.yaml" \
     && chown -R "${USERNAME}:${USERNAME}" "${COLCON_HOME}"
 
 ARG USER_UID=1000
