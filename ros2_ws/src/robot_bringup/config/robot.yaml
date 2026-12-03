@@ -8,7 +8,7 @@
 robot_status:
   ros__parameters:
     # 状态发布频率（Hz）；自检节点的 expected_hz 需与此保持一致
-    publish_rate: 2.0
+    publish_rate: 4.0
     # 初始电量（%）
     initial_battery_percent: 87.0
     # 初始模式：0=IDLE 1=PATROL 2=CHARGING 3=ESTOP 4=MANUAL
