@@ -65,6 +65,18 @@ exec > >(tee -a "${DEPLOY_LOG}") 2>&1
 # 只保留最近 10 份部署日志
 ls -1t "${LOG_DIR}"/deploy-*.log 2>/dev/null | tail -n +11 | xargs -r rm -f
 
+# ----------------------------------------------------------------------------- 异常退出保护
+# 安装目录切换是两次 rename：install → install.previous，再 staging → install。
+# 若进程在这两步之间被 Ctrl-C / kill，install 会短暂缺失。此 trap 负责自动还原，
+# 保证"任何异常退出都不会让机器人处于无版本可运行的状态"。
+cleanup_on_exit() {
+    if [ ! -d "${ROS2_WS}/install" ] && [ -d "${ROS2_WS}/install.previous" ]; then
+        mv "${ROS2_WS}/install.previous" "${ROS2_WS}/install"
+        log_warn "检测到 install 目录缺失，已自动从 install.previous 还原（异常退出保护）"
+    fi
+}
+trap cleanup_on_exit EXIT INT TERM
+
 log_step "机器人部署开始"
 log_info "时间：$(date '+%Y-%m-%d %H:%M:%S')"
 log_info "仓库：${REPO_ROOT}"
@@ -117,8 +129,7 @@ rollback_and_fail() {
 }
 
 # ----------------------------------------------------------------------------- 回滚模式
-if [ "${MODE}" = "rollback" ]; then
-    log_step "回滚模式"
+if [ "${MODE}" = "rollback" ]; then    log_step "回滚模式"
     if [ ! -d "${ROS2_WS}/install.previous" ]; then
         die "没有可回滚的版本（${ROS2_WS}/install.previous 不存在）"
     fi
@@ -158,6 +169,19 @@ fi
 
 BEFORE_SHA="$(git rev-parse HEAD)"
 log_info "当前提交：${BEFORE_SHA:0:8} $(git log -1 --format=%s | cut -c1-50)"
+
+# ---- 上次部署的异常残留自愈 ----
+if [ -d "${ROS2_WS}/install.staging" ]; then
+    log_warn "发现上次部署残留的 install.staging（部署可能被中断），先清理"
+    rm -rf "${ROS2_WS}/install.staging"
+fi
+if [ ! -d "${ROS2_WS}/install" ] && [ -d "${ROS2_WS}/install.previous" ]; then
+    log_warn "install 缺失但存在 install.previous（上次部署异常退出），自动还原上一版本"
+    mv "${ROS2_WS}/install.previous" "${ROS2_WS}/install"
+fi
+if [ -d "${ROS2_WS}/install" ] && [ ! -f "${ROS2_WS}/install/setup.bash" ]; then
+    log_warn "现有 install 目录不完整（缺 setup.bash）"
+fi
 
 # ----------------------------------------------------------------------------- 1. 拉取代码
 log_step "1/6 拉取代码"
@@ -208,24 +232,40 @@ fi
 
 # ----------------------------------------------------------------------------- 3. 编译（隔离目录）
 log_step "3/6 编译新版本（隔离到 install.staging）"
-rm -rf "${ROS2_WS}/install.staging"
+# 注意：必须同时切换 build 目录。
+#   实测教训：只传 --install-base 时，CMake 缓存里仍是上一次的 CMAKE_INSTALL_PREFIX，
+#   ament 的 symlink-install 会把符号链接继续指向旧 install/，导致 staging 目录
+#   只有空壳；切换后运行期出现 "Package 'robot_bringup' not found" 与断链。
+#   使用独立 build.staging 可强制重新 configure，代价是每次部署全量编译（本项目可接受）。
+rm -rf "${ROS2_WS}/install.staging" "${ROS2_WS}/build.staging"
 START_TS="$(date +%s)"
 mapfile -t DEPLOY_USER_ARGS < <(build_user_args)
 set +e
 compose_runtime run --rm --no-deps -T "${DEPLOY_USER_ARGS[@]}" builder \
-    bash /workspace/scripts/lib/build_in_container.sh --install-base install.staging
+    bash /workspace/scripts/lib/build_in_container.sh \
+        --build-base build.staging --install-base install.staging
 BUILD_RC=$?
 set -e
 DURATION=$(( $(date +%s) - START_TS ))
 
 if [ "${BUILD_RC}" -ne 0 ]; then
-    rm -rf "${ROS2_WS}/install.staging"
+    rm -rf "${ROS2_WS}/install.staging" "${ROS2_WS}/build.staging"
     die "编译失败（退出码 ${BUILD_RC}，耗时 ${DURATION}s）。正在运行的版本未受影响。
       排查：查看上方 colcon 输出；必要时 scripts/build.sh --clean 后重试。"
 fi
 [ -f "${ROS2_WS}/install.staging/setup.bash" ] \
     || die "编译返回成功但未生成 install.staging/setup.bash，产物不完整，已中止部署"
-log_ok "编译完成（${DURATION}s）"
+
+# 产物完整性校验：staging 中的包数必须不小于源码中的包数，
+# 防止"编译成功但产物缺包"的情况被切换到生产目录（历史故障：符号链接指错前缀）。
+EXPECTED_PKGS="$(find "${ROS2_WS}/src" -mindepth 2 -maxdepth 3 -name package.xml 2>/dev/null | wc -l | tr -d ' ')"
+ACTUAL_PKGS="$(find "${ROS2_WS}/install.staging" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')"
+log_info "产物包数：${ACTUAL_PKGS} / 源码包数：${EXPECTED_PKGS}"
+if [ "${ACTUAL_PKGS}" -lt "${EXPECTED_PKGS}" ]; then
+    rm -rf "${ROS2_WS}/install.staging" "${ROS2_WS}/build.staging"
+    die "staging 产物包数 ${ACTUAL_PKGS} 少于源码包数 ${EXPECTED_PKGS}，判定产物不完整，已中止部署（运行版本未受影响）。"
+fi
+log_ok "编译完成（${DURATION}s），产物完整"
 
 # ----------------------------------------------------------------------------- 4. 原子切换
 log_step "4/6 切换安装目录"
