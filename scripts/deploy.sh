@@ -118,6 +118,17 @@ rollback_and_fail() {
         swap_install_back
         if restart_runtime "${HEALTH_TIMEOUT}"; then
             log_warn "已回滚到上一版本，机器人恢复运行；失败产物保留在 install.failed 供分析"
+            # 回滚后做一次功能复核：确认"回滚"不只是容器起来了，而是旧版本功能确实可用。
+            # 注意：部署使用复制式 install，因此 install.previous 中的代码与配置都是快照，
+            #       回滚后自检应恢复到旧版本行为。
+            if [ "${SKIP_SMOKE}" -ne 1 ]; then
+                log_info "回滚后功能复核 ..."
+                if "${SCRIPT_DIR}/smoke-test.sh" >/dev/null 2>&1; then
+                    log_warn "回滚后自检通过：旧版本功能正常"
+                else
+                    log_error "回滚后自检仍未通过，需人工介入：scripts/status.sh / scripts/logs.sh"
+                fi
+            fi
         else
             log_error "回滚后仍不健康，需要人工介入：scripts/status.sh / scripts/logs.sh"
         fi
@@ -243,7 +254,7 @@ mapfile -t DEPLOY_USER_ARGS < <(build_user_args)
 set +e
 compose_runtime run --rm --no-deps -T "${DEPLOY_USER_ARGS[@]}" builder \
     bash /workspace/scripts/lib/build_in_container.sh \
-        --build-base build.staging --install-base install.staging
+        --copy-install --build-base build.staging --install-base install.staging
 BUILD_RC=$?
 set -e
 DURATION=$(( $(date +%s) - START_TS ))

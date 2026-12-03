@@ -42,12 +42,28 @@ fi
 START_TS="$(date +%s)"
 log "开始 colcon build ..."
 
-# 构建参数可以由调用方追加（例如 --packages-select、--install-base）
-colcon build \
-    --symlink-install \
-    --event-handlers console_cohesion+ \
-    --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-    "$@"
+# 解析本项目自有的开关（不透传给 colcon）
+#   --copy-install：不使用 symlink-install，把 Python/配置以真实文件安装到 install/
+#   用途：部署（deploy.sh）必须用复制式安装，否则 install/ 里的 .py 与 yaml 仍是
+#         指向源码的符号链接，"回滚安装目录"并不能回滚代码与配置（已实测暴露）。
+SYMLINK_INSTALL=1
+COLCON_ARGS=()
+for arg in "$@"; do
+    case "${arg}" in
+        --copy-install) SYMLINK_INSTALL=0 ;;
+        *)              COLCON_ARGS+=("${arg}") ;;
+    esac
+done
+
+COLCON_FLAGS=(--event-handlers console_cohesion+ --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo)
+if [ "${SYMLINK_INSTALL}" -eq 1 ]; then
+    COLCON_FLAGS+=(--symlink-install)
+    log "安装方式：symlink-install（开发用，源码改动立即生效）"
+else
+    log "安装方式：复制式 install（部署用，产物为不可变快照）"
+fi
+
+colcon build "${COLCON_FLAGS[@]}" "${COLCON_ARGS[@]}"
 
 END_TS="$(date +%s)"
 DURATION=$((END_TS - START_TS))
