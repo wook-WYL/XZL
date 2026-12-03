@@ -36,6 +36,7 @@ while [ $# -gt 0 ]; do
         --clean)          CLEAN=1; shift ;;
         --rebuild-image)  REBUILD_IMAGE=1; shift ;;
         --rosdep)         ROSDEP=1; shift ;;
+        --yes|-y)         ASSUME_YES=1; shift ;;
         --packages-select)
             [ $# -ge 2 ] || die "--packages-select 需要包名"
             COLCON_EXTRA+=(--packages-select "$2")
@@ -45,6 +46,7 @@ while [ $# -gt 0 ]; do
         *)                die "未知参数：$1（使用 --help 查看用法）" ;;
     esac
 done
+export ASSUME_YES
 
 ensure_docker
 load_env
