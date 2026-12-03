@@ -1,0 +1,50 @@
+# =============================================================================
+# ROS 2 Humble 跨平台开发与部署环境 —— VS Code / Cursor Dev Containers 配置
+# -----------------------------------------------------------------------------
+# 使用方式：
+#   1. Windows 安装 Docker Desktop（WSL2 backend）并启动；
+#   2. 用 VS Code / Cursor 打开本仓库根目录；
+#   3. 安装 Dev Containers 扩展（ms-vscode-remote.remote-containers）；
+#   4. 命令面板执行：Dev Containers: Reopen in Container。
+# 进入后即为 Ubuntu 22.04 + ROS 2 Humble 环境，工作空间挂载在 /workspace，
+# 源码位于 /workspace/ros2_ws/src —— 在 Windows 上编辑，容器内编译运行。
+# =============================================================================
+{
+  "name": "ROS 2 Humble 开发环境",
+  "dockerComposeFile": ["../docker/docker-compose.dev.yml"],
+  "service": "dev",
+  "workspaceFolder": "/workspace",
+  "remoteUser": "ros",
+  "shutdownAction": "stopCompose",
+  "overrideCommand": false,
+  "remoteEnv": {
+    "ROS_DOMAIN_ID": "${localEnv:ROS_DOMAIN_ID:30}",
+    "RMW_IMPLEMENTATION": "rmw_fastrtps_cpp",
+    "ROS_LOCALHOST_ONLY": "0"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-vscode-remote.remote-containers",
+        "ms-iot.vscode-ros",
+        "ms-python.python",
+        "ms-python.debugpy",
+        "ms-vscode.cmake-tools",
+        "redhat.vscode-yaml",
+        "timonwong.shellcheck",
+        "ms-azuretools.vscode-docker"
+      ],
+      "settings": {
+        "ros.distro": "humble",
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "files.eol": "\n",
+        "files.trimTrailingWhitespace": true,
+        "python.analysis.extraPaths": ["/opt/ros/humble/lib/python3.10/site-packages"],
+        "cmake.configureOnOpen": false,
+        "shellcheck.enable": true
+      }
+    }
+  },
+  "postCreateCommand": "bash scripts/dev-container-setup.sh",
+  "postStartCommand": "bash scripts/dev-container-setup.sh --quiet"
+}

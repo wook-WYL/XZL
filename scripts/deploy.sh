@@ -1,0 +1,258 @@
+#!/usr/bin/env bash
+# =============================================================================
+# 一键部署（树莓派端主用）：拉取代码 → 容器内编译 → 原子切换 → 重启 → 自检 → 失败回滚
+# -----------------------------------------------------------------------------
+# 用法：
+#   scripts/deploy.sh                 # 标准部署（交互确认）
+#   scripts/deploy.sh --yes           # 无人值守部署（确认项自动通过）
+#   scripts/deploy.sh --skip-smoke    # 跳过自检（不推荐，仅用于现场急救）
+#   scripts/deploy.sh --force         # 代码无变化也强制重新编译并重启
+#   scripts/deploy.sh --branch dev    # 指定分支
+#   scripts/deploy.sh --rollback      # 回滚到上一版本（使用 install.previous）
+#
+# 安全设计（对应实施要求"不能在未确认的情况下覆盖正在运行的机器人程序"）：
+#   1. 工作区有未提交改动 → 拒绝部署（--stash 可自动暂存）；
+#   2. 本地与远端分叉（无法快进）→ 拒绝部署，提示人工处理；
+#   3. 机器人正在运行 → 必须人工确认（--yes 跳过）；
+#   4. 编译在 install.staging 中进行，编译失败绝不触碰正在运行的 install；
+#   5. 切换后健康检查或自检失败 → 自动回滚到 install.previous 并重启；
+#   6. 全程写日志到 logs/deploy-*.log，便于事后追溯。
+# =============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+
+usage() {
+    sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+REMOTE="origin"
+BRANCH=""
+NO_PULL=0
+SKIP_SMOKE=0
+FORCE=0
+STASH=0
+MODE="deploy"
+HEALTH_TIMEOUT=90
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --yes|-y)      ASSUME_YES=1; shift ;;
+        --branch)      BRANCH="${2:?--branch 需要分支名}"; shift 2 ;;
+        --remote)      REMOTE="${2:?--remote 需要远端名}"; shift 2 ;;
+        --no-pull)     NO_PULL=1; shift ;;
+        --skip-smoke)  SKIP_SMOKE=1; shift ;;
+        --force)       FORCE=1; shift ;;
+        --stash)       STASH=1; shift ;;
+        --rollback)    MODE="rollback"; shift ;;
+        --timeout)     HEALTH_TIMEOUT="${2:?--timeout 需要秒数}"; shift 2 ;;
+        -h|--help)     usage; exit 0 ;;
+        *)             die "未知参数：$1（使用 --help 查看用法）" ;;
+    esac
+done
+export ASSUME_YES
+
+ensure_docker
+load_env
+acquire_lock "deploy"
+
+mkdir -p "${LOG_DIR}"
+DEPLOY_LOG="${LOG_DIR}/deploy-$(date +%Y%m%d-%H%M%S).log"
+# 同时输出到终端与日志文件（后续所有输出都会被记录）
+exec > >(tee -a "${DEPLOY_LOG}") 2>&1
+# 只保留最近 10 份部署日志
+ls -1t "${LOG_DIR}"/deploy-*.log 2>/dev/null | tail -n +11 | xargs -r rm -f
+
+log_step "机器人部署开始"
+log_info "时间：$(date '+%Y-%m-%d %H:%M:%S')"
+log_info "仓库：${REPO_ROOT}"
+log_info "分支：${BRANCH:-$(git_branch)}  远端：${REMOTE}"
+log_info "架构：$(host_arch_raw)（归一化 $(host_arch)）"
+log_info "部署日志：${DEPLOY_LOG}"
+
+# ----------------------------------------------------------------------------- 工具函数
+swap_install_back() {
+    # 用 install.previous 回滚（调用前 install 应存在）
+    rm -rf "${ROS2_WS}/install.failed"
+    if [ -d "${ROS2_WS}/install" ]; then
+        mv "${ROS2_WS}/install" "${ROS2_WS}/install.failed"
+    fi
+    mv "${ROS2_WS}/install.previous" "${ROS2_WS}/install"
+}
+
+restart_runtime() {
+    local timeout="$1"
+    log_info "重启运行容器 ..."
+    if ! image_exists "${RUNTIME_IMAGE}"; then
+        "${SCRIPT_DIR}/build-image.sh" --runtime
+    fi
+    compose_runtime up -d --force-recreate --no-build runtime
+    if wait_for_health "${RUNTIME_CONTAINER}" "${timeout}"; then
+        log_ok "容器已重启并通过健康检查"
+        return 0
+    fi
+    log_error "容器重启后健康检查未通过（最近 30 行日志）"
+    compose_runtime logs --tail 30 runtime || true
+    return 1
+}
+
+rollback_and_fail() {
+    local reason="$1"
+    log_error "部署失败：${reason}"
+    if [ -d "${ROS2_WS}/install.previous" ]; then
+        log_warn "开始自动回滚到上一版本 ..."
+        swap_install_back
+        if restart_runtime "${HEALTH_TIMEOUT}"; then
+            log_warn "已回滚到上一版本，机器人恢复运行；失败产物保留在 install.failed 供分析"
+        else
+            log_error "回滚后仍不健康，需要人工介入：scripts/status.sh / scripts/logs.sh"
+        fi
+    else
+        log_error "没有可回滚的上一版本（install.previous 不存在），需人工处理"
+    fi
+    log_error "完整日志：${DEPLOY_LOG}"
+    exit 1
+}
+
+# ----------------------------------------------------------------------------- 回滚模式
+if [ "${MODE}" = "rollback" ]; then
+    log_step "回滚模式"
+    if [ ! -d "${ROS2_WS}/install.previous" ]; then
+        die "没有可回滚的版本（${ROS2_WS}/install.previous 不存在）"
+    fi
+    if container_running "${RUNTIME_CONTAINER}"; then
+        confirm "将回滚到上一版本并重启机器人，当前版本会被保留为 install.failed。确认？" \
+            || die "已取消回滚"
+    fi
+    swap_install_back
+    restart_runtime "${HEALTH_TIMEOUT}" || rollback_and_fail "回滚后健康检查失败"
+    log_ok "回滚完成"
+    exit 0
+fi
+
+# ----------------------------------------------------------------------------- 0. 前置检查
+log_step "0/6 前置检查"
+git_is_repo || die "当前目录不是 Git 仓库，无法部署"
+
+if [ -z "${BRANCH}" ]; then
+    BRANCH="$(git_branch)"
+fi
+if [ "${BRANCH}" = "HEAD" ]; then
+    die "当前处于 detached HEAD 状态，请先切换到具体分支（git switch <branch>）"
+fi
+
+DIRTY="$(git_dirty_lines)"
+if [ -n "${DIRTY}" ]; then
+    printf '%s\n' "${DIRTY}" | sed 's/^/    /'
+    if [ "${STASH}" -eq 1 ]; then
+        log_warn "检测到未提交改动，按 --stash 自动暂存 ..."
+        git -C "${REPO_ROOT}" stash push -u -m "deploy-auto-$(date +%s)"
+        log_ok "已暂存，可用 'git stash list' 找回"
+    else
+        die "工作区存在未提交改动，拒绝部署（避免覆盖现场修改）。
+      处理方式：①提交改动：git add -A && git commit -m '...'；②或临时暂存：scripts/deploy.sh --stash"
+    fi
+fi
+
+BEFORE_SHA="$(git rev-parse HEAD)"
+log_info "当前提交：${BEFORE_SHA:0:8} $(git log -1 --format=%s | cut -c1-50)"
+
+# ----------------------------------------------------------------------------- 1. 拉取代码
+log_step "1/6 拉取代码"
+if [ "${NO_PULL}" -eq 1 ]; then
+    log_warn "按 --no-pull 跳过 git pull，直接使用本地代码"
+else
+    if ! git -C "${REPO_ROOT}" remote get-url "${REMOTE}" >/dev/null 2>&1; then
+        die "远端 ${REMOTE} 未配置。请先执行：git remote add origin <仓库地址>"
+    fi
+    log_info "git fetch ${REMOTE} ${BRANCH} ..."
+    if ! git -C "${REPO_ROOT}" fetch --prune "${REMOTE}" "${BRANCH}"; then
+        die "拉取远端失败（网络/权限/分支名问题）。现场无网络时可用 --no-pull 部署本地已提交代码。"
+    fi
+    REMOTE_SHA="$(git -C "${REPO_ROOT}" rev-parse "${REMOTE}/${BRANCH}")"
+    LOCAL_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
+    if [ "${LOCAL_SHA}" = "${REMOTE_SHA}" ]; then
+        log_info "本地已与 ${REMOTE}/${BRANCH} 一致"
+    else
+        if ! git -C "${REPO_ROOT}" merge-base --is-ancestor "${LOCAL_SHA}" "${REMOTE_SHA}"; then
+            die "本地分支与远端分叉（存在本地独有提交或历史不一致），拒绝自动合并以免覆盖现场代码。
+      处理方式：人工执行 git status / git log 对比后手动 merge/rebase。"
+        fi
+        log_info "快进合并到 ${REMOTE_SHA:0:8} ..."
+        git -C "${REPO_ROOT}" merge --ff-only "${REMOTE_SHA}"
+        log_ok "代码已更新：${LOCAL_SHA:0:8} → ${REMOTE_SHA:0:8}"
+    fi
+fi
+
+AFTER_SHA="$(git rev-parse HEAD)"
+CHANGED=1
+if [ "${BEFORE_SHA}" = "${AFTER_SHA}" ]; then
+    CHANGED=0
+fi
+
+if [ "${CHANGED}" -eq 0 ] && [ "${FORCE}" -ne 1 ] && [ -f "${ROS2_WS}/install/setup.bash" ]; then
+    log_ok "代码无变化且已有编译产物，无需部署（--force 可强制重新编译并重启）"
+    exit 0
+fi
+
+# ----------------------------------------------------------------------------- 2. 运行保护
+log_step "2/6 运行状态保护"
+if container_running "${RUNTIME_CONTAINER}"; then
+    log_warn "机器人当前正在运行，部署将编译新版本并重启容器（会中断当前任务）"
+    confirm "确认现在部署并重启机器人？" || die "已取消部署，正在运行的程序未受影响"
+else
+    log_info "机器人当前未运行，可安全部署"
+fi
+
+# ----------------------------------------------------------------------------- 3. 编译（隔离目录）
+log_step "3/6 编译新版本（隔离到 install.staging）"
+rm -rf "${ROS2_WS}/install.staging"
+START_TS="$(date +%s)"
+mapfile -t DEPLOY_USER_ARGS < <(build_user_args)
+set +e
+compose_runtime run --rm --no-deps -T "${DEPLOY_USER_ARGS[@]}" builder \
+    bash /workspace/scripts/lib/build_in_container.sh --install-base install.staging
+BUILD_RC=$?
+set -e
+DURATION=$(( $(date +%s) - START_TS ))
+
+if [ "${BUILD_RC}" -ne 0 ]; then
+    rm -rf "${ROS2_WS}/install.staging"
+    die "编译失败（退出码 ${BUILD_RC}，耗时 ${DURATION}s）。正在运行的版本未受影响。
+      排查：查看上方 colcon 输出；必要时 scripts/build.sh --clean 后重试。"
+fi
+[ -f "${ROS2_WS}/install.staging/setup.bash" ] \
+    || die "编译返回成功但未生成 install.staging/setup.bash，产物不完整，已中止部署"
+log_ok "编译完成（${DURATION}s）"
+
+# ----------------------------------------------------------------------------- 4. 原子切换
+log_step "4/6 切换安装目录"
+rm -rf "${ROS2_WS}/install.previous"
+if [ -d "${ROS2_WS}/install" ]; then
+    mv "${ROS2_WS}/install" "${ROS2_WS}/install.previous"
+    log_info "旧版本已备份为 install.previous（回滚用）"
+fi
+mv "${ROS2_WS}/install.staging" "${ROS2_WS}/install"
+log_ok "新版本已就位：install（提交 ${AFTER_SHA:0:8}）"
+
+# ----------------------------------------------------------------------------- 5. 重启
+log_step "5/6 重启机器人"
+restart_runtime "${HEALTH_TIMEOUT}" || rollback_and_fail "重启后健康检查失败"
+
+# ----------------------------------------------------------------------------- 6. 自检
+log_step "6/6 部署后自检"
+if [ "${SKIP_SMOKE}" -eq 1 ]; then
+    log_warn "按 --skip-smoke 跳过链路自检（无法确认功能正常，请人工验证）"
+else
+    if ! "${SCRIPT_DIR}/smoke-test.sh"; then
+        rollback_and_fail "部署后自检未通过"
+    fi
+fi
+
+log_step "部署成功"
+log_info "版本：${AFTER_SHA:0:8} $(git log -1 --format=%s | cut -c1-50)"
+log_info "回滚命令：scripts/deploy.sh --rollback"
+log_info "日志文件：${DEPLOY_LOG}"
+log_ok "机器人已运行新版本。"

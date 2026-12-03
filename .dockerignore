@@ -1,0 +1,16 @@
+# 构建上下文排除项：避免把 7GB 原始资料/构建产物送进 Docker daemon
+.git
+.gitignore
+.devcontainer
+docs
+**/.git
+**/__pycache__
+**/*.pyc
+ros2_ws/build*
+ros2_ws/install*
+ros2_ws/log
+ros2_ws/.build-arch
+ros2_ws/.build-meta.json
+logs
+docker/.env
+*.log

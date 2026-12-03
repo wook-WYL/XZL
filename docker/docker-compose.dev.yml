@@ -1,0 +1,54 @@
+# =============================================================================
+# 开发模式编排文件（Windows + VS Code / Cursor Dev Containers 使用）
+# -----------------------------------------------------------------------------
+# 与运行模式的区别：
+#   * 使用 dev 阶段镜像（含编译器、colcon、gdb、sudo）
+#   * 使用 bridge 网络（不占用宿主网络端口，避免影响 Windows 上其他服务）
+#   * 容器常驻 bash 交互，由 Dev Containers 注入编辑器与终端
+# 直接手工启动：
+#   docker compose -f docker/docker-compose.dev.yml up -d
+#   docker compose -f docker/docker-compose.dev.yml exec dev bash
+# =============================================================================
+name: robot-ros2-dev
+
+services:
+  dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: dev
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-humble}
+        ROS_IMAGE_TAG: ${ROS_IMAGE_TAG:-ros-base}
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-1000}
+    image: ${IMAGE_NAME:-robot-ros2}:${TAG_PREFIX:-humble}-dev
+    container_name: robot-ros2-dev
+    init: true
+    tty: true
+    stdin_open: true
+    working_dir: /workspace
+    command: ["bash", "-l"]
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-30}
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      ROS_LOCALHOST_ONLY: ${ROS_LOCALHOST_ONLY:-0}
+      ROS2_WS: /workspace/ros2_ws
+      ROBOT_EXPECT_NODES: "0"
+      ROBOT_LOG_DIR: /var/log/robot
+    volumes:
+      - ..:/workspace
+      - ../logs:/var/log/robot
+    networks:
+      - ros_net
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 20s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+networks:
+  ros_net:
+    name: robot-ros2-dev-net
+    driver: bridge

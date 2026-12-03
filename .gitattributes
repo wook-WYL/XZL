@@ -1,0 +1,31 @@
+# =============================================================================
+# 换行符与文本属性
+# 重要性：脚本/launch/msg 等若以 CRLF 入库，在 Linux 容器或树莓派上会报
+#         "bad interpreter: /usr/bin/env bash^M" 之类的错误，故强制 LF。
+# =============================================================================
+* text=auto eol=lf
+
+*.sh      text eol=lf
+*.py      text eol=lf
+*.yaml    text eol=lf
+*.yml     text eol=lf
+*.msg     text eol=lf
+*.srv     text eol=lf
+*.action  text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.xml     text eol=lf
+Dockerfile      text eol=lf
+*.dockerfile    text eol=lf
+.env.example    text eol=lf
+
+# Windows 专用脚本保持 CRLF
+*.ps1     text eol=crlf
+*.bat     text eol=crlf
+*.cmd     text eol=crlf
+
+# 二进制
+*.png     binary
+*.jpg     binary
+*.pdf     binary
+*.so      binary

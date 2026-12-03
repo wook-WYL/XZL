@@ -1,0 +1,43 @@
+# =============================================================================
+# Git 忽略规则
+# 原则：构建产物不入库（且两个平台各自生成，禁止复用）；
+#       密钥/本地配置不入库；日志不入库。
+# =============================================================================
+
+# ---- ROS 2 构建产物（amd64 与 arm64 必须各自生成，绝不能跨平台复用）----
+ros2_ws/build/
+ros2_ws/build.*/
+ros2_ws/install/
+ros2_ws/install.*/
+ros2_ws/log/
+ros2_ws/.build-arch
+ros2_ws/.build-meta.json
+
+# ---- 运行时产物 ----
+logs/
+.run/
+*.log
+docker/.env
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- 编辑器 / 操作系统 ----
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# ---- 临时文件 ----
+*.tmp
+*.bak
