@@ -25,6 +25,6 @@ status_listener:
   ros__parameters:
     topic: /robot/status
     # 汇总打印周期（秒）
-    report_period: 5.0
+    report_period: 3.0
     # 超过该时长未收到消息则告警（秒）
     stale_timeout: 15.0
