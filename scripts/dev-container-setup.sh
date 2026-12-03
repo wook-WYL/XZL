@@ -28,7 +28,6 @@ EOF
 fi
 
 ros_ver="$(ros2 --version 2>/dev/null | head -1 || echo '不可用')"
-colcon_ver="$(colcon version-check 2>/dev/null | head -1 || true)"
 cmake_ver="$(cmake --version 2>/dev/null | head -1 || echo '不可用')"
 py_ver="$(python3 --version 2>/dev/null || echo '不可用')"
 pkg_count=0

@@ -25,7 +25,7 @@ AUTO_START=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --start)   AUTO_START=1; shift ;;
-        --yes|-y)  ASSUME_YES=1; shift ;;
+        --yes|-y)  ASSUME_YES=1; shift ;;  # shellcheck disable=SC2034
         -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *)         die "未知参数：$1" ;;
     esac

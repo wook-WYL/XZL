@@ -63,7 +63,8 @@ else
     # 部署必须保证产物是"不可变快照"：Python 代码、yaml 配置都要真实复制进 install/，
     # 否则回滚只回滚链接，代码仍是源码目录里的新版内容。
     # 这里再隔离 COLCON_HOME，避免宿主/镜像里的 colcon defaults 把 symlink-install 打开。
-    export COLCON_HOME="$(mktemp -d)"
+    COLCON_HOME_ISOLATED="$(mktemp -d)"
+    export COLCON_HOME="${COLCON_HOME_ISOLATED}"
     log "安装方式：复制式 install（部署用，产物为不可变快照）"
     log "已隔离 COLCON_HOME=${COLCON_HOME}，确保不受外部 colcon 默认配置影响"
 fi

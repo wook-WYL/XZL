@@ -62,7 +62,7 @@ if [ "${SHORT}" -eq 0 ]; then
         fi
         if git -C "${REPO_ROOT}" remote get-url origin >/dev/null 2>&1; then
             row "远端" "$(git -C "${REPO_ROOT}" remote get-url origin)"
-            behind="$(git -C "${REPO_ROOT}" rev-list --count HEAD..@{u} 2>/dev/null || echo '?')"
+            behind="$(git -C "${REPO_ROOT}" rev-list --count "HEAD..@{u}" 2>/dev/null || echo '?')"
             row "落后远端" "${behind} 个提交"
         else
             row "远端" "未配置 origin"
