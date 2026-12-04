@@ -63,7 +63,8 @@ ensure_log_dir() {
 }
 
 # ----------------------------------------------------------------------------- 环境变量
-# 解析 docker/.env（仅 KEY=VALUE，忽略注释与空行），不执行任何 shell 代码load_env() {
+# 解析 docker/.env（仅 KEY=VALUE，忽略注释与空行），不执行任何 shell 代码
+load_env() {
     if [ -f "${ENV_FILE}" ]; then
         while IFS= read -r line || [ -n "${line}" ]; do
             line="${line%$'\r'}"
