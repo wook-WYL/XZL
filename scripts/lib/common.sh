@@ -43,9 +43,27 @@ log_step()  { printf '\n%s==> %s%s\n' "${C_BOLD}" "$*" "${C_RESET}"; }
 
 die() { log_error "$*"; exit 1; }
 
+# ----------------------------------------------------------------------------- 日志目录
+# 保证日志目录可写。
+# 背景（真机踩坑）：compose 里 `../logs:/var/log/robot` 的宿主目录若不存在，
+# 会由 Docker 守护进程创建成 root:root，普通用户在 Linux 宿主上无法写入，
+# 导致 deploy.sh 的 tee 直接失败（Windows 的 9p 挂载不受影响，所以开发机上看不出来）。
+ensure_log_dir() {
+    mkdir -p "${LOG_DIR}" 2>/dev/null || true
+    if [ -w "${LOG_DIR}" ]; then
+        return 0
+    fi
+    local fallback="${HOME}/.robot-logs"
+    mkdir -p "${fallback}"
+    log_warn "日志目录 ${LOG_DIR} 不可写（通常是被 Docker 以 root 属主创建）"
+    log_warn "已临时改用 ${fallback}"
+    log_warn "修复方法：sudo chown -R $(id -u):$(id -g) '${LOG_DIR}'"
+    LOG_DIR="${fallback}"
+    export LOG_DIR
+}
+
 # ----------------------------------------------------------------------------- 环境变量
-# 解析 docker/.env（仅 KEY=VALUE，忽略注释与空行），不执行任何 shell 代码
-load_env() {
+# 解析 docker/.env（仅 KEY=VALUE，忽略注释与空行），不执行任何 shell 代码load_env() {
     if [ -f "${ENV_FILE}" ]; then
         while IFS= read -r line || [ -n "${line}" ]; do
             line="${line%$'\r'}"

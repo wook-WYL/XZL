@@ -14,7 +14,8 @@ ros2_ws/.build-arch
 ros2_ws/.build-meta.json
 
 # ---- 运行时产物 ----
-logs/
+logs/*
+!logs/.gitkeep
 .run/
 *.log
 docker/.env

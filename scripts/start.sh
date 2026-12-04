@@ -47,6 +47,8 @@ export ASSUME_YES
 
 ensure_docker
 load_env
+# 先由当前用户创建日志目录，避免 Docker 以 root 属主自动创建后无法写入
+ensure_log_dir
 acquire_lock "start"
 
 log_step "启动机器人系统"

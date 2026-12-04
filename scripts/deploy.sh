@@ -56,6 +56,7 @@ export ASSUME_YES
 
 ensure_docker
 load_env
+ensure_log_dir
 acquire_lock "deploy"
 
 mkdir -p "${LOG_DIR}"
