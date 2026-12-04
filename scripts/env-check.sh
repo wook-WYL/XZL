@@ -35,11 +35,15 @@ if [ -r /etc/os-release ]; then
     # shellcheck disable=SC1091
     . /etc/os-release
     row "发行版" "${PRETTY_NAME:-unknown}"
-    if [ "${VERSION_ID:-}" = "22.04" ]; then
-        ok "Ubuntu 22.04（与 ROS 2 Humble 官方目标一致）"
-    else
-        warn "发行版为 ${VERSION_ID:-unknown}，容器内始终是 Ubuntu 22.04，宿主版本不影响容器"
-    fi
+    case "${ID:-}:${VERSION_ID:-}" in
+        ubuntu:22.04)
+            ok "Ubuntu 22.04（与 ROS 2 Humble 官方目标一致）" ;;
+        debian:12|debian:13|raspbian:*)
+            ok "Debian/Raspberry Pi OS ${VERSION_ID}（宿主版本不影响容器，容器内始终是 Ubuntu 22.04 + ROS 2 Humble）"
+            warn "已实测：Raspberry Pi OS 64-bit（Debian 13 trixie）可作为部署端宿主" ;;
+        *)
+            warn "发行版为 ${PRETTY_NAME:-unknown}，容器内始终是 Ubuntu 22.04，宿主版本不影响容器" ;;
+    esac
 fi
 row "内核" "$(uname -r)"
 row "架构" "$(uname -m) → $(host_arch)"
@@ -56,7 +60,17 @@ fi
 
 # ------------------------------------------------------------------- 资源
 log_step "二、硬件资源"
-row "CPU 型号" "$(awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || echo unknown)"
+# ARM 板卡（树莓派等）的 /proc/cpuinfo 没有 "model name"，型号在 device-tree 里
+cpu_model() {
+    if grep -q "model name" /proc/cpuinfo 2>/dev/null; then
+        awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo
+    elif [ -r /proc/device-tree/model ]; then
+        tr -d '\0' < /proc/device-tree/model
+    else
+        awk -F': ' '/^(Model|Hardware)/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || echo unknown
+    fi
+}
+row "CPU 型号" "$(cpu_model)"
 row "CPU 核数" "$(nproc 2>/dev/null || echo unknown)"
 row "内存" "$(free -h 2>/dev/null | awk '/^Mem:/ {print $2"（可用 "$7"）"}' || echo unknown)"
 repo_fs="$(df -h "${REPO_ROOT}" 2>/dev/null | awk 'NR==2 {print $4" 可用 / "$2}')"
@@ -116,13 +130,26 @@ fi
 # ------------------------------------------------------------------- 设备
 log_step "五、硬件设备节点（部署端相关性）"
 found_dev=0
-for pattern in "/dev/ttyUSB*" "/dev/ttyACM*" "/dev/video*" "/dev/i2c-*" "/dev/spidev*"; do
+# 说明：树莓派上 /dev/video10+ 多为编解码节点，逐个列出会淹没输出，
+# 因此只详细列出 video0-9（真实相机常见区间），其余只报数量。
+for pattern in "/dev/ttyUSB*" "/dev/ttyACM*" "/dev/ttyAMA*" "/dev/video[0-9]" "/dev/i2c-[0-9]*" "/dev/spidev*"; do
     for dev in ${pattern}; do
         [ -e "${dev}" ] || continue
         found_dev=1
         row "$(basename "${dev}")" "$(stat -c '%A %U:%G' "${dev}" 2>/dev/null)"
     done
 done
+extra_video=0
+for dev in /dev/video*; do
+    [ -e "${dev}" ] || continue
+    case "${dev}" in
+        /dev/video[0-9]) ;;
+        *) extra_video=$((extra_video + 1)) ;;
+    esac
+done
+if [ "${extra_video}" -gt 0 ]; then
+    row "video(其它)" "${extra_video} 个编解码/附加节点（未逐个列出）"
+fi
 if [ "${found_dev}" -eq 0 ]; then
     warn "未发现串口/摄像头/GPIO 设备（开发机正常；树莓派上需确认硬件已连接）"
 else
