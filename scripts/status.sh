@@ -31,20 +31,25 @@ issue() { log_warn "$*"; ISSUES=$((ISSUES + 1)); }
 row() { printf '  %-18s %s\n' "$1" "$2"; }
 
 # 容器资源占用。
-# 背景：在 Docker 29.10 + cgroup v2（树莓派 Debian 13）上，docker stats 有概率
-#       返回 "0B / 0B"，直接展示会误导。此处回退到读取容器内 cgroup 的 memory.current。
+# 背景：在 Docker 29.10 + cgroup v2（树莓派 Debian 13）上，docker stats 的
+#       MemUsage 会返回 "0B / 0B"（容器内 /sys/fs/cgroup 未暴露 memory.current）。
+#       此处如实降级：保留可用的 CPU 值，内存标注"不可读"，避免显示误导性的 0B。
 container_usage() {
-    local container="$1" out rss_bytes
-    out="$(docker stats --no-stream --format '{{.CPUPerc}} CPU / {{.MemUsage}}' "${container}" 2>/dev/null || true)"
+    local container="$1" out cpu
+    out="$(docker stats --no-stream --format '{{.CPUPerc}}|{{.MemUsage}}' "${container}" 2>/dev/null || true)"
     case "${out}" in
-        ''|*'0B / 0B'*)
-            rss_bytes="$(docker exec "${container}" sh -c 'cat /sys/fs/cgroup/memory.current 2>/dev/null' 2>/dev/null || true)"
-            case "${rss_bytes}" in
-                ''|*[!0-9]*) printf '不可用（stats 与 cgroup 均未取到）' ;;
-                *) printf 'CPU 不可读 / 内存 %s（cgroup）' "$(awk -v b="${rss_bytes}" 'BEGIN{printf "%.0f MiB", b/1048576}')" ;;
-            esac
+        '' ) printf '不可用' ; return ;;
+    esac
+    cpu="${out%%|*}"
+    case "${out}" in
+        *'0B / 0B'*)
+            if [ -n "${cpu}" ]; then
+                printf '%s CPU / 内存不可读（该 Docker 版本 stats 限制）' "${cpu}"
+            else
+                printf '不可用'
+            fi
             ;;
-        *) printf '%s' "${out}" ;;
+        *) printf '%s CPU / %s 内存' "${cpu}" "${out#*|}" ;;
     esac
 }
 
