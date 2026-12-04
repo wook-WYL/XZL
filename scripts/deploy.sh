@@ -37,6 +37,7 @@ STASH=0
 MODE="deploy"
 HEALTH_TIMEOUT=90
 FETCH_RETRIES=3
+BUNDLE_FILE=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -44,6 +45,7 @@ while [ $# -gt 0 ]; do
         --branch)      BRANCH="${2:?--branch 需要分支名}"; shift 2 ;;
         --remote)      REMOTE="${2:?--remote 需要远端名}"; shift 2 ;;
         --no-pull)     NO_PULL=1; shift ;;
+        --bundle)      BUNDLE_FILE="${2:?--bundle 需要 bundle 文件路径}"; shift 2 ;;
         --skip-smoke)  SKIP_SMOKE=1; shift ;;
         --force)       FORCE=1; shift ;;
         --stash)       STASH=1; shift ;;
@@ -199,8 +201,20 @@ fi
 
 # ----------------------------------------------------------------------------- 1. 拉取代码
 log_step "1/6 拉取代码"
+TARGET_SHA=""
 if [ "${NO_PULL}" -eq 1 ]; then
-    log_warn "按 --no-pull 跳过 git pull，直接使用本地代码"
+    log_warn "按 --no-pull 跳过代码同步，直接使用本地代码"
+elif [ -n "${BUNDLE_FILE}" ]; then
+    # 离线同步：树莓派访问 GitHub 不稳定时，用开发机生成的 git bundle 经局域网传输。
+    # 生成方式（开发机）：git bundle create xzl.bundle main
+    [ -f "${BUNDLE_FILE}" ] || die "bundle 文件不存在：${BUNDLE_FILE}"
+    log_info "校验并读取 bundle：${BUNDLE_FILE}"
+    git -C "${REPO_ROOT}" bundle verify "${BUNDLE_FILE}" >/dev/null 2>&1 \
+        || die "bundle 校验失败（文件损坏，或与本地仓库没有共同历史）"
+    git -C "${REPO_ROOT}" fetch "${BUNDLE_FILE}" "${BRANCH}" >/dev/null 2>&1 \
+        || die "从 bundle 取 ${BRANCH} 失败：${BUNDLE_FILE}"
+    TARGET_SHA="$(git -C "${REPO_ROOT}" rev-parse FETCH_HEAD)"
+    log_ok "已从 bundle 取得 ${BRANCH}：${TARGET_SHA:0:8}"
 else
     if ! git -C "${REPO_ROOT}" remote get-url "${REMOTE}" >/dev/null 2>&1; then
         die "远端 ${REMOTE} 未配置。请先执行：git remote add origin <仓库地址>"
@@ -221,21 +235,24 @@ else
     done
     if [ "${FETCH_OK}" -ne 1 ]; then
         die "拉取远端失败（重试 ${FETCH_RETRIES} 次仍不通）。常见原因：国内网络访问 GitHub 不稳定。
-      处理方式：①稍后重试；②确认能上网后手动 git fetch；
+      处理方式：①稍后重试；②开发机 git bundle 后用 --bundle 走局域网；
                 ③现场无网络时用 --no-pull 部署本地已提交代码。"
     fi
-    REMOTE_SHA="$(git -C "${REPO_ROOT}" rev-parse "${REMOTE}/${BRANCH}")"
+    TARGET_SHA="$(git -C "${REPO_ROOT}" rev-parse "${REMOTE}/${BRANCH}")"
+fi
+
+if [ -n "${TARGET_SHA}" ]; then
     LOCAL_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
-    if [ "${LOCAL_SHA}" = "${REMOTE_SHA}" ]; then
-        log_info "本地已与 ${REMOTE}/${BRANCH} 一致"
+    if [ "${LOCAL_SHA}" = "${TARGET_SHA}" ]; then
+        log_info "本地已与目标提交一致：${LOCAL_SHA:0:8}"
     else
-        if ! git -C "${REPO_ROOT}" merge-base --is-ancestor "${LOCAL_SHA}" "${REMOTE_SHA}"; then
-            die "本地分支与远端分叉（存在本地独有提交或历史不一致），拒绝自动合并以免覆盖现场代码。
+        if ! git -C "${REPO_ROOT}" merge-base --is-ancestor "${LOCAL_SHA}" "${TARGET_SHA}"; then
+            die "本地分支与目标提交分叉（存在本地独有提交或历史不一致），拒绝自动合并以免覆盖现场代码。
       处理方式：人工执行 git status / git log 对比后手动 merge/rebase。"
         fi
-        log_info "快进合并到 ${REMOTE_SHA:0:8} ..."
-        git -C "${REPO_ROOT}" merge --ff-only "${REMOTE_SHA}"
-        log_ok "代码已更新：${LOCAL_SHA:0:8} → ${REMOTE_SHA:0:8}"
+        log_info "快进合并到 ${TARGET_SHA:0:8} ..."
+        git -C "${REPO_ROOT}" merge --ff-only "${TARGET_SHA}"
+        log_ok "代码已更新：${LOCAL_SHA:0:8} → ${TARGET_SHA:0:8}"
     fi
 fi
 
