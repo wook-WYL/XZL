@@ -36,6 +36,7 @@ FORCE=0
 STASH=0
 MODE="deploy"
 HEALTH_TIMEOUT=90
+FETCH_RETRIES=3
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -46,6 +47,7 @@ while [ $# -gt 0 ]; do
         --skip-smoke)  SKIP_SMOKE=1; shift ;;
         --force)       FORCE=1; shift ;;
         --stash)       STASH=1; shift ;;
+        --retries)     FETCH_RETRIES="${2:?--retries 需要次数}"; shift 2 ;;
         --rollback)    MODE="rollback"; shift ;;
         --timeout)     HEALTH_TIMEOUT="${2:?--timeout 需要秒数}"; shift 2 ;;
         -h|--help)     usage; exit 0 ;;
@@ -203,9 +205,24 @@ else
     if ! git -C "${REPO_ROOT}" remote get-url "${REMOTE}" >/dev/null 2>&1; then
         die "远端 ${REMOTE} 未配置。请先执行：git remote add origin <仓库地址>"
     fi
-    log_info "git fetch ${REMOTE} ${BRANCH} ..."
-    if ! git -C "${REPO_ROOT}" fetch --prune "${REMOTE}" "${BRANCH}"; then
-        die "拉取远端失败（网络/权限/分支名问题）。现场无网络时可用 --no-pull 部署本地已提交代码。"
+    log_info "git fetch ${REMOTE} ${BRANCH}（最多尝试 ${FETCH_RETRIES} 次）..."
+    FETCH_OK=0
+    attempt=1
+    while [ "${attempt}" -le "${FETCH_RETRIES}" ]; do
+        # 低速率阈值：避免在"能连上但几乎没速度"的网络下无限等待
+        if git -C "${REPO_ROOT}" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+                fetch --prune "${REMOTE}" "${BRANCH}"; then
+            FETCH_OK=1
+            break
+        fi
+        log_warn "第 ${attempt}/${FETCH_RETRIES} 次拉取失败"
+        attempt=$((attempt + 1))
+        [ "${attempt}" -le "${FETCH_RETRIES}" ] && sleep 5
+    done
+    if [ "${FETCH_OK}" -ne 1 ]; then
+        die "拉取远端失败（重试 ${FETCH_RETRIES} 次仍不通）。常见原因：国内网络访问 GitHub 不稳定。
+      处理方式：①稍后重试；②确认能上网后手动 git fetch；
+                ③现场无网络时用 --no-pull 部署本地已提交代码。"
     fi
     REMOTE_SHA="$(git -C "${REPO_ROOT}" rev-parse "${REMOTE}/${BRANCH}")"
     LOCAL_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
