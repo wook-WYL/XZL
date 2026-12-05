@@ -17,6 +17,7 @@
 #include "robot_driver/robot_sdk.hpp"
 
 #include <unistd.h>  // readlink
+#include <cstdlib>     // std::getenv（ROBOT_SDK_LIB_DIR 覆盖 SDK 库目录）
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -178,8 +179,18 @@ private:
   }
 
   /// 由可执行文件位置推算 SDK 库目录：<prefix>/lib/robot_driver/robot_driver -> <prefix>/lib
+  ///
+  /// 环境变量 ROBOT_SDK_LIB_DIR 优先（2026-12-05 补）：
+  ///   colcon 的 `--symlink-install` 让 install 里的可执行文件变成指向 build/ 的符号链接，
+  ///   /proc/self/exe 解析后落在 build/robot_driver/，据此推算出的库目录里没有 SDK 的 .so，
+  ///   表现为 `CLoadLibrary::openLib failed, <...>/build/libRobotConSys_Client.so`。
+  ///   部署（复制式安装）不受影响；开发模式下显式指定库目录即可，无需改安装方式。
   static std::string sdk_lib_dir()
   {
+    const char * env_dir = std::getenv("ROBOT_SDK_LIB_DIR");
+    if (env_dir != nullptr && env_dir[0] != '\0') {
+      return std::string(env_dir);
+    }
     char buf[4096];
     ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
     if (n <= 0) { return "install/robot_driver/lib"; }

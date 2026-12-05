@@ -164,7 +164,23 @@ bash scripts/deploy.sh --yes --retries 3
      （已补规则，但 `dev` 阶段在 `robot` 阶段之前，仍走默认源，属已知取舍）；
   7. `viz_only.launch.py` 初版让 GUI/非 GUI 两个 joint_state_publisher 同时启动 →
      用 `UnlessCondition` 修正。
-- **遗留**：
-  - 树莓派 `robot` 镜像正在原生构建，编译验证见下一轮记录；
-  - `libRobSoft.so` 68MB 触发 GitHub 体积告警（<100MB 限制，可正常推送）；
-  - Gazebo 仿真三包（plant/bringup/test）按约定不构建，若要做 Gazebo 仿真需另建镜像阶段。
+- **结果（树莓派 arm64，真机实测）**：
+  - `robot` 镜像**原生构建成功**（3.89GB，约 25 分钟，阿里云源；基础镜像单独 `docker pull` 后可用）；
+  - 工作空间**本地编译 15 个包全部通过**（约 45 分钟，`--parallel-workers 2` + `-j2`）；
+  - 二进制与 SDK 库均为 **AArch64**，链接到 `External_lib/linux_aarch64`（架构修复生效）；
+  - `scripts/start.sh` 启动运行容器 → **healthy**，`real_robot_decision.launch.py` 拉起
+    move_group、nav2、驱动、传感器等节点；
+  - `scripts/smoke-test.sh` 走"真机栈通用自检"分支：12 个关键包齐全 + viz launch 可解析 → **退出码 0**。
+- **树莓派侧暴露并修复的问题**：
+  1. 旧运行容器占用名称 → `start.sh --force`（按设计需显式确认）；
+  2. 健康检查看不到节点（launch 内注入 `ROS_LOCALHOST_ONLY=1`，检查进程在另一 DDS 组）→
+     healthcheck 同时按两种分组统计取最大值；
+  3. `ROBOT_EXPECT_NODES` 默认 2 与真机栈不符 → 默认改 0（只校验 ROS 可用）；
+  4. `symlink-install` 使 `/proc/self/exe` 解析到 `build/`，SDK `dlopen` 失败 →
+     新增 `ROBOT_SDK_LIB_DIR` 环境变量覆盖（`robot_driver.cpp`），并在 compose 中设置；
+  5. `build.sh` 新增 `--copy-install`（真机栈部署推荐复制式安装）。
+- **未验证（受硬件限制）**：
+  - RobotConSys 控制器 `172.22.224.1:8109` 不在当前网络，节点会持续重连，
+    因此决策/MoveIt/Nav2 的**端到端动作**无法验证；TF 中 `map` 与 `Link_Base` 不连通属预期；
+  - Pi 上未跑 GUI（无桌面），RViz 验证在 Windows 容器内完成；
+  - 全量复制式安装在 Pi 上尚未重跑（当前为 symlink 安装 + 环境变量覆盖，功能等价）。

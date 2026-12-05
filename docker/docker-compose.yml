@@ -54,6 +54,8 @@ services:
     environment:
       <<: *ros-env
       ROBOT_LOG_DIR: /var/log/robot
+      # SDK 库目录（smile-install 下 /proc/self/exe 会指向 build 目录，需显式指定）
+      ROBOT_SDK_LIB_DIR: /workspace/ros2_ws/install/robot_driver/lib
     volumes:
       - ..:/workspace
       - ../logs:/var/log/robot
