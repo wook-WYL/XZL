@@ -8,6 +8,7 @@
 #   scripts/build.sh --packages-select robot_demo   # 只编译指定包
 #   scripts/build.sh --rebuild-image        # 先重建 dev 镜像再编译
 #   scripts/build.sh --rosdep               # 编译前执行 rosdep 安装依赖（需联网）
+#   scripts/build.sh --copy-install         # 复制式安装（真机栈 C++ 节点必需：SDK 靠可执行文件位置找库）
 #   scripts/build.sh -- --cmake-args -DXXX=ON       # "--" 之后的参数透传给 colcon
 #
 # 关键约束：
@@ -28,6 +29,7 @@ usage() {
 CLEAN=0
 REBUILD_IMAGE=0
 ROSDEP=0
+COPY_INSTALL=0
 PASSTHROUGH=()
 COLCON_EXTRA=()
 BUILD_IMAGE=""
@@ -37,6 +39,7 @@ while [ $# -gt 0 ]; do
         --clean)          CLEAN=1; shift ;;
         --rebuild-image)  REBUILD_IMAGE=1; shift ;;
         --rosdep)         ROSDEP=1; shift ;;
+        --copy-install)   COPY_INSTALL=1; shift ;;
         --yes|-y)         ASSUME_YES=1; shift ;;
         --image)          BUILD_IMAGE="${2:?--image 需要镜像名}"; shift 2 ;;
         --packages-select)
@@ -106,6 +109,9 @@ log_step "在容器内执行 colcon build"
 START_TS="$(date +%s)"
 
 BUILD_CMD=(bash /workspace/scripts/lib/build_in_container.sh)
+if [ "${COPY_INSTALL}" -eq 1 ]; then
+    BUILD_CMD+=(--copy-install)
+fi
 BUILD_CMD+=("${COLCON_EXTRA[@]}")
 if [ "${#PASSTHROUGH[@]}" -gt 0 ]; then
     BUILD_CMD+=("${PASSTHROUGH[@]}")

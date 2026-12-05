@@ -36,10 +36,17 @@ case "${EXPECTED}" in
     ''|*[!0-9]*) EXPECTED=0 ;;
 esac
 if [ "${EXPECTED}" -gt 0 ]; then
-    count="$(timeout 10 ros2 node list 2>/dev/null | grep -c . || true)"
-    count="${count:-0}"
+    # DDS 分组：launch 里的节点可能注入 ROS_LOCALHOST_ONLY=1（框架约定），
+    # 而健康检查进程若没该变量就会"看不见"这些节点（实测 0 节点误判）。
+    # 这里两种模式各数一次，取较大值，避免依赖具体栈的配置。
+    count_plain="$(timeout 10 ros2 node list 2>/dev/null | grep -c . || true)"
+    count_loop="$(ROS_LOCALHOST_ONLY=1 timeout 10 ros2 node list 2>/dev/null | grep -c . || true)"
+    count_plain="${count_plain:-0}"
+    count_loop="${count_loop:-0}"
+    count="${count_plain}"
+    [ "${count_loop}" -gt "${count}" ] && count="${count_loop}"
     if [ "${count}" -lt "${EXPECTED}" ]; then
-        echo "UNHEALTHY: 节点数 ${count} < 期望 ${EXPECTED}"
+        echo "UNHEALTHY: 节点数 ${count} < 期望 ${EXPECTED}（plain=${count_plain}, loopback=${count_loop}）"
         exit 1
     fi
 fi
