@@ -1,0 +1,14 @@
+# 决策层对外任务（顶层 Mission action，v3）
+# task: BT XML 文件名（如 base_move / arm_move）
+# args 按任务约定（float64[] 固定顺序）：
+#   底座 base_move:  [dx, dy, dtheta]       相对当前位姿的平移/旋转增量（m / rad）
+#   机械臂 arm_move: [part, dx, dy, dz, droll, dpitch, dyaw]
+#                     part: 1=左臂 2=右臂；末端沿 Link_Base 系平移 + 姿态增量（m / rad）
+string task
+float64[] args
+---
+int8 outcome        # 0=成功 1=失败 2=取消 3=超时
+string message
+---
+string phase
+float32 progress

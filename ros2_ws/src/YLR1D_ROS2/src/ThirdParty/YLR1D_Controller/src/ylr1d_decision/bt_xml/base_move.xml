@@ -1,0 +1,7 @@
+<root main_tree_to_execute="BaseMove">
+  <BehaviorTree ID="BaseMove">
+    <Sequence name="base_move">
+      <NavigateToPose dx="{dx}" dy="{dy}" dtheta="{dtheta}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

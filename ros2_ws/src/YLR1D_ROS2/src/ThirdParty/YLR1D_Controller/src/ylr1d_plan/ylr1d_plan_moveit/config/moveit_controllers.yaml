@@ -1,0 +1,27 @@
+moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
+moveit_simple_controller_manager:
+  controller_names:
+    - arm_controller
+  arm_controller:
+    type: FollowJointTrajectory
+    action_ns: follow_joint_trajectory
+    default: true
+    joints:
+      - Joint_Base_to_Body1
+      - Joint_Body1_to_Body2
+      - Joint_Body2_to_Body3
+      - Joint_Body3_to_Body4
+      - Joint_Body2_to_LeftArm1
+      - Joint_LeftArm1_to_LeftArm2
+      - Joint_LeftArm2_to_LeftArm3
+      - Joint_LeftArm3_to_LeftArm4
+      - Joint_LeftArm4_to_LeftArm5
+      - Joint_LeftArm5_to_LeftArm6
+      - Joint_LeftArm6_to_LeftArm7
+      - Joint_Body2_to_RightArm1
+      - Joint_RightArm1_to_RightArm2
+      - Joint_RightArm2_to_RightArm3
+      - Joint_RightArm3_to_RightArm4
+      - Joint_RightArm4_to_RightArm5
+      - Joint_RightArm5_to_RightArm6
+      - Joint_RightArm6_to_RightArm7

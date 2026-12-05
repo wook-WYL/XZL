@@ -1,0 +1,151 @@
+joint_limits:
+  Joint_Base_to_RFWheelF:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RFWheelF_to_RFWheel:
+    has_velocity_limits: false
+    max_velocity: 0.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Base_to_LFWheelF:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LFWheelF_to_LFWheel:
+    has_velocity_limits: false
+    max_velocity: 0.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Base_to_RBWheelF:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RBWheelF_to_RBWheel:
+    has_velocity_limits: false
+    max_velocity: 0.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Base_to_LBWheelF:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LBWheelF_to_LBWheel:
+    has_velocity_limits: false
+    max_velocity: 0.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Base_to_Body1:
+    has_velocity_limits: true
+    max_velocity: 67.82
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Body1_to_Body2:
+    has_velocity_limits: true
+    max_velocity: 2.83
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Body2_to_Body3:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Body3_to_Body4:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Body2_to_LeftArm1:
+    has_velocity_limits: true
+    max_velocity: 2.83
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm1_to_LeftArm2:
+    has_velocity_limits: true
+    max_velocity: 2.83
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm2_to_LeftArm3:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm3_to_LeftArm4:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm4_to_LeftArm5:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm5_to_LeftArm6:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm6_to_LeftArm7:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm7_to_LeftFinger1:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_LeftArm7_to_LeftFinger2:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_Body2_to_RightArm1:
+    has_velocity_limits: true
+    max_velocity: 2.83
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm1_to_RightArm2:
+    has_velocity_limits: true
+    max_velocity: 2.83
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm2_to_RightArm3:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm3_to_RightArm4:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm4_to_RightArm5:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm5_to_RightArm6:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm6_to_RightArm7:
+    has_velocity_limits: true
+    max_velocity: 5.65
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm7_to_RightFinger1:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0
+  Joint_RightArm7_to_RightFinger2:
+    has_velocity_limits: true
+    max_velocity: 100.0
+    has_acceleration_limits: false
+    max_acceleration: 0.0

@@ -1,0 +1,7 @@
+<root main_tree_to_execute="TorsoAim">
+  <BehaviorTree ID="TorsoAim">
+    <Sequence name="torso_aim">
+      <TorsoAim aim_x="{aim_x}" aim_y="{aim_y}" aim_z="{aim_z}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

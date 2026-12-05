@@ -210,3 +210,130 @@ HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=3 \
     CMD ["/usr/local/bin/healthcheck.sh"]
 
 CMD ["bash"]
+
+# -----------------------------------------------------------------------------
+# 阶段四：robot —— 真机控制系统（YLR1D_ROS2）编译/运行镜像
+# -----------------------------------------------------------------------------
+# 需求来源：YLR1D_ROS2 各 package.xml 的依赖并集（rviz2 / moveit / nav2 /
+#           ros2_control / Qt5 / cv_bridge / xacro ...）。
+# 不包含 Gazebo：按 YLR1D_ROS2/README 约定，真机栈不构建 ylr1d_plant /
+# ylr1d_bringup / ylr1d_test（那三个依赖 Gazebo 仿真层）。
+#
+# 国内网络建议用镜像源构建（实测：阿里云 4.6MB/s vs 官方 0.7MB/s）：
+#   docker build -f docker/Dockerfile --target robot \
+#     --build-arg APT_MIRROR=mirrors.aliyun.com \
+#     --build-arg ROS_MIRROR=mirrors.aliyun.com -t robot-ros2:humble-robot .
+# -----------------------------------------------------------------------------
+FROM dev AS robot
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG APT_MIRROR=""
+ARG ROS_MIRROR=""
+ARG USERNAME=ros
+
+USER root
+
+# 可选镜像源：仅在显式传入时替换，默认保持官方源（保证可复现与安全）
+RUN set -eux; \
+    if [ -n "${APT_MIRROR}" ]; then \
+        for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+            [ -f "$f" ] || continue; \
+            sed -i "s|http://archive.ubuntu.com/ubuntu|http://${APT_MIRROR}/ubuntu|g; \
+                    s|http://security.ubuntu.com/ubuntu|http://${APT_MIRROR}/ubuntu|g" "$f"; \
+        done; \
+    fi; \
+    if [ -n "${ROS_MIRROR}" ]; then \
+        for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+            [ -f "$f" ] || continue; \
+            sed -i "s|packages.ros.org|${ROS_MIRROR}|g" "$f"; \
+        done; \
+    fi
+
+# 真机栈依赖（对应 YLR1D_ROS2 package.xml 并集）
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ros-humble-rviz2 \
+        ros-humble-rviz-common \
+        ros-humble-robot-state-publisher \
+        ros-humble-joint-state-publisher \
+        ros-humble-joint-state-publisher-gui \
+        ros-humble-xacro \
+        ros-humble-tf2-geometry-msgs \
+        ros-humble-message-filters \
+        ros-humble-cv-bridge \
+        ros-humble-image-transport \
+        ros-humble-moveit \
+        ros-humble-moveit-configs-utils \
+        ros-humble-moveit-msgs \
+        ros-humble-moveit-ros-move-group \
+        ros-humble-moveit-ros-planning-interface \
+        ros-humble-moveit-kinematics \
+        ros-humble-kinematics-interface-kdl \
+        ros-humble-navigation2 \
+        ros-humble-nav2-bringup \
+        ros-humble-behaviortree-cpp-v3 \
+        ros-humble-ros2-control \
+        ros-humble-ros2-controllers \
+        ros-humble-controller-manager \
+        ros-humble-joint-state-broadcaster \
+        ros-humble-forward-command-controller \
+        ros-humble-ament-index-cpp \
+        ros-humble-rclcpp-components \
+        ros-humble-pluginlib \
+        ros-humble-class-loader \
+        qtbase5-dev \
+        libopencv-dev \
+        libcurl4-openssl-dev \
+        mesa-utils \
+        libgl1-mesa-dri \
+        libglu1-mesa \
+    && rm -rf /var/lib/apt/lists/*
+
+USER ${USERNAME}
+
+HEALTHCHECK --interval=20s --timeout=10s --start-period=30s --retries=3 \
+    CMD ["/usr/local/bin/healthcheck.sh"]
+
+CMD ["bash"]
+
+# -----------------------------------------------------------------------------
+# 阶段五：robot-gui —— 带虚拟显示 + 浏览器 VNC 的可视化镜像（RViz2 / HMI）
+# -----------------------------------------------------------------------------
+# 背景：RViz2 / Qt5 HMI 需要 X 显示。Windows 上容器无法直接用 WSLg，
+#       因此在容器内跑 Xvfb + x11vnc + noVNC，Windows 浏览器打开
+#       http://localhost:6080/vnc.html 即可看到 RViz2 画面。
+#       树莓派无桌面，不构建本阶段。
+FROM robot AS robot-gui
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG USERNAME=ros
+
+USER root
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        xvfb \
+        x11vnc \
+        fluxbox \
+        novnc \
+        websockify \
+        x11-utils \
+        x11-apps \
+        imagemagick \
+        fonts-wqy-zenhei \
+        fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY docker/viz_entrypoint.sh /usr/local/bin/viz_entrypoint.sh
+RUN chmod 0755 /usr/local/bin/viz_entrypoint.sh
+
+ENV DISPLAY=:1 \
+    LIBGL_ALWAYS_SOFTWARE=1 \
+    QT_X11_NO_MITSHM=1
+
+EXPOSE 6080
+
+ENTRYPOINT ["/usr/local/bin/viz_entrypoint.sh"]
+CMD ["bash"]
+
+USER ${USERNAME}

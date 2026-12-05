@@ -1,0 +1,16 @@
+# 控制器指令分派（control → alg，/ctrl/<组>/command）。
+# command 取值与分派：
+#   get_param / set_param  → controller.get_param / set_param，key 如 "joints_list.kp" / "whole.kp" / "output_limit"
+#   get_state / set_state  → controller.get_state / set_state，key 如 "integral" / "prev_error" / "joints_list.integral"
+#   reset_state            → controller.reset_state（key/values 忽略）
+#   initialize             → controller.initialize（key/values 忽略）
+# group：组名（steering/wheels/torso/left_arm/right_arm）。算法层单组 service 忽略该字段，
+#   控制层聚合入口 /control/<节点名>/command 用它路由到对应组 service 客户端。
+string group
+string command
+string key
+float64[] values
+---
+bool success
+string message
+float64[] values

@@ -1,0 +1,58 @@
+# EKF 定位配置（robot_localization ekf_node，规划层 P1，2026-08-15）。
+# 融合：
+#   odom0 = /perception/odometry（轮式里程计 C1，Vx/Vy/ω，车体系 Link_Base）
+#   imu0  = /perception/sensors/imu_data（IMU，frame Link_IMUSensor）
+# 输出：/odom（nav_msgs/Odometry，world_frame=odom）+ TF（odom → Link_Base）
+# 说明：里程计受轮子打滑（URDF 无接触摩擦）+ /joint_states 低频（~4Hz）影响（Problems.md P26），
+#       IMU 不依赖轮子，融合后显著校正；nav2 只消费 /odom + TF，不直接消费原始里程计。
+ekf_filter_node:
+  ros__parameters:
+    use_sim_time: true
+
+    # 输出
+    frequency: 30.0
+    two_d_mode: true            # 平面机器人：不估 z/roll/pitch
+    publish_tf: true
+    # transform_time_offset：EKF 输出 TF 时间戳 = 输入消息时间戳（滞后 scan 链 ~40ms，
+    # 实测 scan 6.035 vs odom→Link_Base 5.998）。不补偿则 rviz 按 scan.stamp 查 map→base
+    # 需未来外推 → ExtrapolationException → scan 显示错位 + costmap 丢帧（2026-08-16 实测）。
+    # 设 +0.1 把 TF 时间戳提前覆盖相位差（robot_localization 官方补偿参数）。
+    transform_time_offset: 0.1
+    map_frame: map              # 供 amcl 的 map→odom 衔接（本节点只出 odom→base）
+    odom_frame: odom
+    base_link_frame: Link_Base  # 必须与 URDF/TF 一致（wheel_odometry 已对齐）
+    world_frame: odom
+
+    # 轮式里程计（odom0）：twist 为主（Vx/Vy/ω）；pose 未填（T7 决策），只融合 twist
+    odom0: /perception/odometry
+    # 15 维状态序（官方）：x,y,z,roll,pitch,yaw,vx,vy,vz,vroll,vpitch,vyaw,ax,ay,az
+    odom0_config: [false, false, false,    # x, y, z
+                   false, false, false,    # roll, pitch, yaw
+                   true,  true,  false,    # vx, vy, vz
+                   false, false, true,     # vroll, vpitch, vyaw
+                   false, false, false]    # ax, ay, az
+    # 差分模式（true）：只融合相邻两帧差——机器人静止时速度差为 0 不累积，
+    # 避免"绝对速度观测为 0 + 状态不可观测"导致协方差涨到 NaN（P1 实测踩坑）。
+    odom0_differential: true
+    odom0_relative: false
+    odom0_queue_size: 5
+
+    # IMU（imu0）：融合**角速度 vyaw**（差分、无绝对朝向 offset 问题），提供 yaw 角速度
+    # 阻尼——轮式里程计打滑时校正 yaw 漂移（P26 关联）。**不融合绝对朝向 yaw**：
+    # Gazebo IMU orientation 是世界系（yaw≈π），与 odom 系需 offset 标定，two_d_mode 下
+    # roll/pitch 不可用。实测 quat 无 NaN（P1 初判"退化"实为 9x9 噪声尺寸错误误报）。
+    # frame：感知层接收层已把 header.frame_id 修正为 Link_IMUSensor（gazebo frame_name
+    # 在本机不生效、原始输出为 Link_Base，2026-08-16 修正；sensor_receiver.hpp 统一改写）。
+    imu0: /perception/sensors/imu_data
+    imu0_config: [false, false, false,    # x, y, z
+                  false, false, false,    # roll, pitch, yaw（绝对朝向不融合）
+                  false, false, false,    # vx, vy, vz
+                  false, false, true,     # vroll, vpitch, vyaw（仅角速度 z）
+                  false, false, false]    # ax, ay, az
+    imu0_differential: true
+    imu0_relative: false
+    imu0_queue_size: 5
+
+    # 过程噪声 / 初始协方差：**不自定义**（P1 实测：9x9 尺寸与官方 15 维状态不符 → 解析错误 → 输出 NaN）。
+    # robot_localization 有内置默认（官方 ekf.yaml 说明：不配则用默认 15x15），先用默认跑通，
+    # 后续需要调优再按官方 15 维顺序（x,y,z,roll,pitch,yaw,vx,vy,vz,vroll,vpitch,vyaw,ax,ay,az）配置。

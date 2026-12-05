@@ -1,0 +1,119 @@
+<?xml version="1.0" ?>
+<!-- Nav test world (规划层测试用，2026-08-15 设计，docs/architecture.md §十 v3 决议)。
+     与 sensors_test.world（障碍密集、专测传感器）不同：本 world 空旷、供导航/避障/
+     抓取测试。布局：
+       - 12m x 8m 封闭房间（四壁 + 地 + 光），机器人 spawn 于 (0, 0, 0.3)；
+       - 少量可摆位障碍（沿通道两侧，留 ≥2m 净空供导航绕行）：
+           box_a (-3, 1.8)、cyl_b (-2, -2)、box_c (2.5, -1.5)、cyl_d (3.5, 1.8)；
+       - 一个可抓取目标物（box_target 于 (1.0, 1.0, 0.075)，底部贴地防掉落——非 static 悬空会坠落，2026-08-16 修正），供 MoveIt 抓取测试。
+     静态 map 与布局对齐：docs/architecture.md §十（手绘 nav_test.yaml/.pgm）。
+     注意：目标物为非 static（可被抓取移动）；障碍均 static。 -->
+<sdf version="1.6">
+  <world name="nav_test">
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+    <include>
+      <uri>model://sun</uri>
+    </include>
+
+    <!-- ── 房间四壁（12m x 8m，墙高 2m、厚 0.2m）── -->
+    <!-- 北墙 (y = +4) -->
+    <model name="wall_north">
+      <pose>0 4.0 1.0 0 0 0</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><box><size>12.2 0.2 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.2 0.2 2.0</size></box></geometry>
+          <material><ambient>0.55 0.55 0.55 1</ambient><diffuse>0.55 0.55 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+    <!-- 南墙 (y = -4) -->
+    <model name="wall_south">
+      <pose>0 -4.0 1.0 0 0 0</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><box><size>12.2 0.2 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.2 0.2 2.0</size></box></geometry>
+          <material><ambient>0.55 0.55 0.55 1</ambient><diffuse>0.55 0.55 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+    <!-- 东墙 (x = +6) -->
+    <model name="wall_east">
+      <pose>6.0 0 1.0 0 0 0</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 8.2 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 8.2 2.0</size></box></geometry>
+          <material><ambient>0.55 0.55 0.55 1</ambient><diffuse>0.55 0.55 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+    <!-- 西墙 (x = -6) -->
+    <model name="wall_west">
+      <pose>-6.0 0 1.0 0 0 0</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 8.2 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 8.2 2.0</size></box></geometry>
+          <material><ambient>0.55 0.55 0.55 1</ambient><diffuse>0.55 0.55 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ── 障碍（static，沿通道两侧，留导航净空）── -->
+    <!-- box_a：左下区 -->
+    <model name="box_a">
+      <pose>-3.0 1.8 0.4 0 0 0.3</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.8 0.8 0.8</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.8 0.8 0.8</size></box></geometry>
+          <material><ambient>0.8 0.2 0.2 1</ambient><diffuse>0.8 0.2 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <!-- cyl_b：左下更远 -->
+    <model name="cyl_b">
+      <pose>-2.0 -2.0 0.6 0 0 0</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.4</radius><length>1.2</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.4</radius><length>1.2</length></cylinder></geometry>
+          <material><ambient>0.2 0.6 0.3 1</ambient><diffuse>0.2 0.6 0.3 1</diffuse></material></visual>
+      </link>
+    </model>
+    <!-- box_c：右下区 -->
+    <model name="box_c">
+      <pose>2.5 -1.5 0.35 0 0 -0.2</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.7 0.7 0.7</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.7 0.7 0.7</size></box></geometry>
+          <material><ambient>0.2 0.3 0.8 1</ambient><diffuse>0.2 0.3 0.8 1</diffuse></material></visual>
+      </link>
+    </model>
+    <!-- cyl_d：右上区 -->
+    <model name="cyl_d">
+      <pose>3.5 1.8 0.55 0 0 0</pose>
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.35</radius><length>1.1</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.35</radius><length>1.1</length></cylinder></geometry>
+          <material><ambient>0.8 0.6 0.1 1</ambient><diffuse>0.8 0.6 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ── 可抓取目标物（非 static，供 MoveIt 抓取；小盒，中心高 0.25m）── -->
+    <model name="box_target">
+      <pose>1.0 1.0 0.075 0 0 0</pose>
+      <static>false</static>
+      <link name="link">
+        <inertial>
+          <mass>0.2</mass>
+          <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.0001</izz></inertia>
+        </inertial>
+        <collision name="c"><geometry><box><size>0.15 0.15 0.15</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 0.15 0.15</size></box></geometry>
+          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
+</sdf>

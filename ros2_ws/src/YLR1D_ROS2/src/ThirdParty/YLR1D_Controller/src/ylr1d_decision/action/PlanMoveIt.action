@@ -1,0 +1,10 @@
+# 中层 → 下层：机械臂组合目标（内部 action，v3）
+# pose = 绝对 Link_Base 系位姿（中层已把相对增量算成绝对目标）
+int8 part            # 1=左臂 2=右臂
+geometry_msgs/PoseStamped pose
+int8 gripper_mode    # -1 不动 / 0 开 / 1 合
+---
+bool success
+string message
+---
+string phase

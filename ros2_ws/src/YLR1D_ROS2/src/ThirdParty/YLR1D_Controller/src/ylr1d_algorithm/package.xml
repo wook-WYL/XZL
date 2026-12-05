@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ylr1d_algorithm</name>
+  <version>0.0.0</version>
+  <description>
+    ROS2 接口包：纯 C++ 算法核心（统一 Controller 接口 + ControllerT 模板 + PID，
+    Eigen 向量化）+ 5 个纯控制器节点（独立可执行与 composition 组件双轨）+
+    自建 msg/srv；被控对象在 ylr1d_plant 的 plant_sim 仿真组件。
+  </description>
+  <maintainer email="2607430020@qq.com">zsj</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>std_msgs</depend>
+  <depend>rosidl_default_runtime</depend>
+  <depend>ylr1d_description</depend>
+  <depend>ylr1d_perception</depend>
+
+  <member_of_group>rosidl_interface_packages</member_of_group>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

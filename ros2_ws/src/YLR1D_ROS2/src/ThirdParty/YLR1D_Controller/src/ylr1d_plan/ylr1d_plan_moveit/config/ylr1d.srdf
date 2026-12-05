@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<robot name="ylr1d">
+  <group name="torso">
+    <joint name="Joint_Base_to_Body1"/>
+    <joint name="Joint_Body1_to_Body2"/>
+    <joint name="Joint_Body2_to_Body3"/>
+    <joint name="Joint_Body3_to_Body4"/>
+  </group>
+  <group name="left_arm">
+    <joint name="Joint_Body2_to_LeftArm1"/>
+    <joint name="Joint_LeftArm1_to_LeftArm2"/>
+    <joint name="Joint_LeftArm2_to_LeftArm3"/>
+    <joint name="Joint_LeftArm3_to_LeftArm4"/>
+    <joint name="Joint_LeftArm4_to_LeftArm5"/>
+    <joint name="Joint_LeftArm5_to_LeftArm6"/>
+    <joint name="Joint_LeftArm6_to_LeftArm7"/>
+  </group>
+  <group name="right_arm">
+    <joint name="Joint_Body2_to_RightArm1"/>
+    <joint name="Joint_RightArm1_to_RightArm2"/>
+    <joint name="Joint_RightArm2_to_RightArm3"/>
+    <joint name="Joint_RightArm3_to_RightArm4"/>
+    <joint name="Joint_RightArm4_to_RightArm5"/>
+    <joint name="Joint_RightArm5_to_RightArm6"/>
+    <joint name="Joint_RightArm6_to_RightArm7"/>
+  </group>
+  <end_effector name="left_gripper" parent_link="Link_LeftArm7" group="left_arm"/>
+  <end_effector name="right_gripper" parent_link="Link_RightArm7" group="right_arm"/>
+
+  <disable_collisions link1="Link_Base" link2="Link_RFWheelF" reason="Adjacent"/>
+  <disable_collisions link1="Link_RFWheelF" link2="Link_RFWheel" reason="Adjacent"/>
+  <disable_collisions link1="Link_Base" link2="Link_LFWheelF" reason="Adjacent"/>
+  <disable_collisions link1="Link_LFWheelF" link2="Link_LFWheel" reason="Adjacent"/>
+  <disable_collisions link1="Link_Base" link2="Link_RBWheelF" reason="Adjacent"/>
+  <disable_collisions link1="Link_RBWheelF" link2="Link_RBWheel" reason="Adjacent"/>
+  <disable_collisions link1="Link_Base" link2="Link_LBWheelF" reason="Adjacent"/>
+  <disable_collisions link1="Link_LBWheelF" link2="Link_LBWheel" reason="Adjacent"/>
+  <disable_collisions link1="Link_Base" link2="Link_Body1" reason="Adjacent"/>
+  <disable_collisions link1="Link_Body1" link2="Link_Body2" reason="Adjacent"/>
+  <disable_collisions link1="Link_Body2" link2="Link_Body3" reason="Adjacent"/>
+  <disable_collisions link1="Link_Body3" link2="Link_Body4" reason="Adjacent"/>
+  <disable_collisions link1="Link_Body2" link2="Link_LeftArm1" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm1" link2="Link_LeftArm2" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm2" link2="Link_LeftArm3" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm3" link2="Link_LeftArm4" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm4" link2="Link_LeftArm5" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm5" link2="Link_LeftArm6" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm6" link2="Link_LeftArm7" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm7" link2="Link_LeftFinger1" reason="Adjacent"/>
+  <disable_collisions link1="Link_LeftArm7" link2="Link_LeftFinger2" reason="Adjacent"/>
+  <disable_collisions link1="Link_Body2" link2="Link_RightArm1" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm1" link2="Link_RightArm2" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm2" link2="Link_RightArm3" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm3" link2="Link_RightArm4" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm4" link2="Link_RightArm5" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm5" link2="Link_RightArm6" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm6" link2="Link_RightArm7" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm7" link2="Link_RightFinger1" reason="Adjacent"/>
+  <disable_collisions link1="Link_RightArm7" link2="Link_RightFinger2" reason="Adjacent"/>
+</robot>

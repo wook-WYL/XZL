@@ -1,0 +1,21 @@
+# 夹爪开合控制（转译层 → 控制层）
+# 由两个夹指关节的坐标控制，简化为一个布尔量
+#
+# ── 取值约定 ──
+#   夹爪部位 part: 0=左夹爪 1=右夹爪（节点侧校验 part∈{0,1}，非法拒绝）
+#   开合 open: true=开（张到限位） false=关（并拢）
+
+# 夹爪部位（0=左 1=右）
+int8 part
+
+# 开合（true=开 false=关）
+#   左夹爪：开→两指 -0.014（全开），关→0（全闭）
+#   右夹爪：开→0.0（全开），关→+0.014（全闭）
+bool open
+---
+# result
+bool success
+string message
+---
+# feedback
+float64 progress

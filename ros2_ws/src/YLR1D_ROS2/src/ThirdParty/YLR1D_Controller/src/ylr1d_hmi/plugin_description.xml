@@ -1,0 +1,25 @@
+<library path="ylr1d_hmi_monitor_panel">
+  <class name="ylr1d_hmi/MonitorRvizPanel"
+         type="ylr1d_hmi::MonitorRvizPanel"
+         base_class_type="rviz_common::Panel">
+    <description>YLR1D simulation monitor: controllers, nodes, sensors, rosout log, joint groups.</description>
+  </class>
+
+  <class name="ylr1d_hmi/NavStatusPanel"
+         type="ylr1d_hmi::NavStatusPanel"
+         base_class_type="rviz_common::Panel">
+    <description>Navigation system status: nav2 core nodes, plan-layer command converter (cmd_vel_bridge), perception nav nodes (map_server/amcl/ekf) + health.</description>
+  </class>
+
+  <class name="ylr1d_hmi/MoveitStatusPanel"
+         type="ylr1d_hmi::MoveitStatusPanel"
+         base_class_type="rviz_common::Panel">
+    <description>MoveIt planning status: move_group online, moveit_bridge online, /plan/moveit/* goal topic freshness (moveit_goal/gripper_goal).</description>
+  </class>
+
+  <class name="ylr1d_hmi/DecisionStatusPanel"
+         type="ylr1d_hmi::DecisionStatusPanel"
+         base_class_type="rviz_common::Panel">
+    <description>Decision layer status: mission_server/decision/plan_client online, /decision/status + /decision/health freshness.</description>
+  </class>
+</library>

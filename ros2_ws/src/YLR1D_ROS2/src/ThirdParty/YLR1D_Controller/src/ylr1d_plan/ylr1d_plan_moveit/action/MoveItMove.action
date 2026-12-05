@@ -1,0 +1,23 @@
+# 臂/躯干 + 夹爪 组合规划目标（规划层 P4，2026-08-20 topic 接口 action 化）
+# part 与转译层 ArmMove 一致：0=躯干 1=左臂 2=右臂
+int8 part
+
+# 臂/躯干目标：位姿，统一 Link_Base 系（机器人基座系）。
+#   part=1/2：臂末端（Link_LeftArm7/RightArm7）位姿；frame 空 = 不动臂。
+#   part=0：pose.position = 视觉瞄准目标点（Link_Base 系）；pose.orientation 由
+#           moveit_goal_server 的躯干瞄准解算器生成（Link_GlobalCameraSensor 的 +X 轴
+#           射线对准目标点，相机-目标距离尽量贴近 aim_distance，见 /plan/moveit/control
+#           的 set_aim_distance）。frame 空 = 不动躯干。
+geometry_msgs/PoseStamped pose
+
+# 臂/躯干关节目标（非空时优先于 pose）
+float64[] joint_positions
+
+# 夹爪模式（作用于本 part 对应夹爪：左臂→左爪、右臂→右爪；躯干无夹爪 → 忽略）
+#   -1 = 不动夹爪；0 = 张开；1 = 闭合
+int8 gripper_mode
+---
+bool success
+string message
+---
+string phase   # 轻量反馈："已接受" / "臂段执行中" / "夹爪段执行中" / "完成"

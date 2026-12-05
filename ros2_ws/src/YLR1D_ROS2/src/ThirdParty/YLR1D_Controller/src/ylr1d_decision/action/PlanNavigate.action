@@ -1,0 +1,8 @@
+# 中层 → 下层：底座导航（内部 action，v3）
+# target = 绝对 map 系位姿（中层已把相对增量算成绝对目标）
+geometry_msgs/PoseStamped target
+---
+bool success
+string message
+---
+string phase

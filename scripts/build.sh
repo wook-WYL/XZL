@@ -30,6 +30,7 @@ REBUILD_IMAGE=0
 ROSDEP=0
 PASSTHROUGH=()
 COLCON_EXTRA=()
+BUILD_IMAGE=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -37,6 +38,7 @@ while [ $# -gt 0 ]; do
         --rebuild-image)  REBUILD_IMAGE=1; shift ;;
         --rosdep)         ROSDEP=1; shift ;;
         --yes|-y)         ASSUME_YES=1; shift ;;
+        --image)          BUILD_IMAGE="${2:?--image 需要镜像名}"; shift 2 ;;
         --packages-select)
             [ $# -ge 2 ] || die "--packages-select 需要包名"
             COLCON_EXTRA+=(--packages-select "$2")
@@ -58,7 +60,11 @@ log_info "宿主机架构：$(host_arch_raw)（归一化 $(host_arch)）"
 log_info "ROS 域 ID：${ROS_DOMAIN_ID}（编译阶段不影响通信，仅保持一致）"
 
 # 1) 镜像就绪
-if [ "${REBUILD_IMAGE}" -eq 1 ] || ! image_exists "${DEV_IMAGE}"; then
+if [ -n "${BUILD_IMAGE}" ]; then
+    image_exists "${BUILD_IMAGE}" \
+        || die "指定的构建镜像不存在：${BUILD_IMAGE}（先用 docker build 构建对应阶段）"
+    log_info "使用指定构建镜像：${BUILD_IMAGE}（架构 $(image_arch "${BUILD_IMAGE}")）"
+elif [ "${REBUILD_IMAGE}" -eq 1 ] || ! image_exists "${DEV_IMAGE}"; then
     log_info "开发镜像不存在或要求重建，先构建镜像 ..."
     "${SCRIPT_DIR}/build-image.sh" --dev
 else
@@ -112,10 +118,19 @@ if [ "${#BUILD_USER_ARGS[@]}" -gt 0 ]; then
     log_warn "检测到 Windows 挂载（9p）：构建容器以 root 运行（原因见 docs/03_跨平台构建指南.md）"
 fi
 
-set +e
-compose_runtime run --rm --no-deps -T "${BUILD_USER_ARGS[@]}" builder "${BUILD_CMD[@]}"
-rc=$?
-set -e
+if [ -n "${BUILD_IMAGE}" ]; then
+    # 自定义镜像（如真机栈 robot 镜像）：直接 docker run，走镜像自带 ENTRYPOINT（自动 source ROS）
+    set +e
+    docker run --rm -v "${REPO_ROOT}:/workspace" -w /workspace \
+        "${BUILD_USER_ARGS[@]}" "${BUILD_IMAGE}" "${BUILD_CMD[@]}"
+    rc=$?
+    set -e
+else
+    set +e
+    compose_runtime run --rm --no-deps -T "${BUILD_USER_ARGS[@]}" builder "${BUILD_CMD[@]}"
+    rc=$?
+    set -e
+fi
 
 END_TS="$(date +%s)"
 if [ "${rc}" -ne 0 ]; then

@@ -1,0 +1,9 @@
+# 顶层 → 中层：任务执行请求（内部 action，v3）
+string task          # BT XML 文件名
+float64[] args       # 任务参数（顺序约定同 Mission）
+---
+int8 outcome         # 0=成功 1=失败 2=取消 3=超时
+string message
+---
+string phase
+float32 progress

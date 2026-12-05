@@ -1,0 +1,68 @@
+# amcl 定位配置（nav2_amcl，规划层 P1，2026-08-15）。
+# 输入：/scan（雷达，感知层 /perception/sensors/radar/scan remap）+ /map（map_server 加载 nav_test）
+# 输出：TF map → odom + 粒子云 /particle_cloud
+# 机器人 spawn 于 world 原点 (0,0,0.3)；nav_test 地图生成器把 world 原点画在图像中心，
+# 故机器人 map 坐标 = (0,0)（initial_pose 与之一致，2026-08-16 修正；勿按 map origin 推 (6,4)）。
+amcl:
+  ros__parameters:
+    use_sim_time: true
+    alpha1: 0.2
+    alpha2: 0.2
+    alpha3: 0.2
+    alpha4: 0.2
+    alpha5: 0.2
+    base_frame_id: Link_Base          # 必须与 URDF/TF 一致
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: map
+    lambda_short: 0.1
+    laser_likelihood_max_dist: 2.0
+    laser_max_range: 30.0
+    # laser_min_range: 雷达装于车体后方（Link_Base 偏移 -0.237,0,0.236），车体/轮子/臂
+    # 自身在视野内产生 ~0.1m 近距点（实测 -180/-150/+120/+150deg 段 min=0.10-0.25）。
+    # 这些点会严重误导 likelihood_field 匹配（amcl 曾收敛到 yaw=-171° 的错误朝向，
+    # 2026-08-16 实测）。设 0.5 忽略车体自身遮挡点，只用外部真实障碍物匹配。
+    laser_min_range: 0.5
+    laser_model_type: likelihood_field
+    max_beams: 60
+    max_particles: 2000
+    min_particles: 500
+    pf_err: 0.05
+    pf_z: 0.99
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+    resample_interval: 1
+    robot_model_type: nav2_amcl::OmniMotionModel   # 全向底盘（P1 用；差速可改 DiffMotionModel）
+    save_pose_rate: 0.5
+    sigma_hit: 0.2
+    sigma_short: 0.05
+    t0: 0.15
+    t1: 0.5
+    t2: 0.2
+    tf_broadcast: true
+    # transform_tolerance 语义：nav2 amcl 把发布的 map→odom TF 时间戳"预帖"到
+    # scan_stamp + transform_tolerance。设 1.0 会把 map→odom 帖到未来 1s，而 EKF 的
+    # odom→Link_Base 用输入时间戳——TF 链时间戳偏未来，rviz 按 scan.stamp 查 map→base
+    # 失败（scan 显示错位/不动）、local_costmap Message Filter 报 "earlier than all the
+    # data in the transform cache" 丢帧（2026-08-16 实测差值恰好 1.0s）。设 0.1 对齐。
+    transform_tolerance: 0.1
+    # update_min_a/d：最小位移才更新粒子。**2026-08-18 再修**：0.05 仍挡掉静止更新——
+    # sim 极慢（wall 12s=sim 0.28s，1/43 实速）下 scan 间隔 sim 仅 ~0.08s，EKF 漂移位移
+    # 0.023*0.08≈0.0018m << 0.05 → amcl 从不更新粒子 → scan 修正失效 → 粒子被 EKF 漂移
+    # 带走 0.5m、map→odom 恒定 → rviz scan 与地图错位/跟车走（用户实测）。设 0.0 强制
+    # 每次 scan 都用激光似然匹配修正 map→odom，静止时也抵消 EKF 漂移。
+    update_min_a: 0.0
+    update_min_d: 0.0
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+    scan_topic: /perception/sensors/radar/scan
+    set_initial_pose: true
+    initial_pose:
+      x: 0.0       # map 坐标：world(0,0) = 地图中心 = map(0,0)（origin [-6,-4] 下像素 120,80）
+      y: 0.0
+      yaw: 0.0
+      z: 0.3

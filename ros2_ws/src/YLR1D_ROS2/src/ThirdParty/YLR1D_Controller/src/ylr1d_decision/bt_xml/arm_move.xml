@@ -1,0 +1,7 @@
+<root main_tree_to_execute="ArmMove">
+  <BehaviorTree ID="ArmMove">
+    <Sequence name="arm_move">
+      <MoveItMove part="{part}" dx="{dx}" dy="{dy}" dz="{dz}" droll="{droll}" dpitch="{dpitch}" dyaw="{dyaw}"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

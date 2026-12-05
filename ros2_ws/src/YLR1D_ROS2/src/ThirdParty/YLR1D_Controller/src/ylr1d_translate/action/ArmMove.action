@@ -1,0 +1,23 @@
+# 机械臂 / 躯干关节位置控制（转译层 → 控制层）
+# 把部位名 + 关节坐标 转译成对应关节组的期望位置
+#
+# ── 取值约定 ──
+#   部位 part: 0=躯干（4 关节） 1=左臂（7 关节） 2=右臂（7 关节）
+#   （节点侧校验 part∈{0,1,2}，非法拒绝）
+# 机械臂与夹爪解耦：夹爪两指由 GripperMove 控制，不在本 action 的关节表中。
+
+# 部位（0=躯干 1=左臂 2=右臂）
+int8 part
+
+# 该部位全部关节的期望位置，顺序与关节表一致：
+#   躯干(4)：Body1, Body1_to_Body2, Body2_to_Body3, Body3_to_Body4
+#   左臂(7)：Body2_to_LeftArm1..LeftArm7
+#   右臂(7)：Body2_to_RightArm1..RightArm7
+float64[] positions
+---
+# result
+bool success
+string message
+---
+# feedback
+float64 progress

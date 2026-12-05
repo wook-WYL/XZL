@@ -1,0 +1,58 @@
+# =============================================================================
+# 可视化编排（Windows 开发端看 RViz2 / Qt HMI 用）
+# -----------------------------------------------------------------------------
+# 用途：
+#   容器内没有 X 显示，RViz2 直接起会报 "cannot connect to X server"。
+#   本编排在容器内起 Xvfb 虚拟屏 + x11vnc + noVNC，Windows 浏览器即可看到画面：
+#       http://localhost:6080/vnc.html?autoconnect=1&resize=scale
+#
+# 用法：
+#   docker compose -f docker/docker-compose.viz.yml up -d --build
+#   docker compose -f docker/docker-compose.viz.yml logs -f viz
+#   docker compose -f docker/docker-compose.viz.yml down
+#
+# 说明：
+#   * 默认启动"纯可视化"launch（rsp + joint_state_publisher_gui + RViz2），
+#     不需要 RobotConSys SDK / Gazebo，纯粹用于看模型与 TF；
+#   * 需要接真机时，把 command 换成：
+#       ros2 launch bringup real_robot_decision.launch.py rviz:=true hmi:=true
+#     前提：机器人控制器（172.22.224.1:8109）可达。
+# =============================================================================
+name: robot-ros2-viz
+
+services:
+  viz:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: robot-gui
+      args:
+        ROS_DISTRO: ${ROS_DISTRO:-humble}
+        ROS_IMAGE_TAG: ${ROS_IMAGE_TAG:-ros-base}
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-1000}
+        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+        ROS_MIRROR: ${ROS_MIRROR:-mirrors.aliyun.com}
+    image: ${IMAGE_NAME:-robot-ros2}:${TAG_PREFIX:-humble}-robot-gui
+    container_name: robot-ros2-viz
+    init: true
+    shm_size: "512m"
+    ports:
+      - "${VNC_PORT:-6080}:6080"
+    working_dir: /workspace/ros2_ws
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-30}
+      ROS_LOCALHOST_ONLY: "1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      QT_X11_NO_MITSHM: "1"
+      VNC_RESOLUTION: ${VNC_RESOLUTION:-1600x900x24}
+      ROS2_WS: /workspace/ros2_ws
+    volumes:
+      - ..:/workspace
+      - ../logs:/var/log/robot
+    command:
+      - ros2
+      - launch
+      - bringup
+      - viz_only.launch.py
+    restart: "no"
