@@ -165,7 +165,12 @@ if [ "${state}" = "running" ]; then
 
     if [ "${SHORT}" -eq 0 ]; then
         log_step "ROS 2 运行时"
+        # 真机栈的 launch 会注入 ROS_LOCALHOST_ONLY=1，与默认 DDS 组不通；
+        # 先按默认组查，查不到再按 loopback 组查一次（与 healthcheck 同思路）。
         nodes="$(runtime_exec_ros ros2 node list 2>/dev/null || true)"
+        if [ -z "${nodes}" ]; then
+            nodes="$(runtime_exec_ros env ROS_LOCALHOST_ONLY=1 ros2 node list 2>/dev/null || true)"
+        fi
         if [ -n "${nodes}" ]; then
             printf '%s\n' "${nodes}" | sed 's/^/  - /'
         else
@@ -173,6 +178,9 @@ if [ "${state}" = "running" ]; then
             issue "容器内未发现 ROS 2 节点"
         fi
         topics="$(runtime_exec_ros ros2 topic list 2>/dev/null || true)"
+        if [ -z "${topics}" ]; then
+            topics="$(runtime_exec_ros env ROS_LOCALHOST_ONLY=1 ros2 topic list 2>/dev/null || true)"
+        fi
         if [ -n "${topics}" ]; then
             row "话题数" "$(printf '%s\n' "${topics}" | grep -c .)"
             printf '%s\n' "${topics}" | grep -E '^(/robot|/rosout)' | sed 's/^/  - /' || true
