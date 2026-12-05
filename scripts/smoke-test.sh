@@ -50,9 +50,41 @@ if ! wait_for_health "${RUNTIME_CONTAINER}" 60; then
     exit 1
 fi
 
-log_step "执行 ROS 2 链路自检"
+log_step "执行链路自检"
 set +e
-runtime_exec_ros ros2 run robot_demo selftest
+# 自检策略：
+#   1) 工作空间里若有 robot_demo（早期演示包）→ 跑它的功能自检（话题/服务/频率）；
+#   2) 否则（当前真机栈 YLR1D_ROS2）→ 通用自检：关键包齐全 + 启动文件可解析。
+#      真机完整功能验证需要 RobotConSys SDK 服务端在线，脚本不臆造结论。
+runtime_exec_ros bash -c '
+set -e
+if ros2 pkg list 2>/dev/null | grep -qx robot_demo; then
+    echo "[信息] 检测到 robot_demo，执行其功能自检"
+    exec ros2 run robot_demo selftest
+fi
+
+echo "[信息] 未检测到 robot_demo，按真机栈执行通用自检"
+missing=0
+for p in bringup robot_interfaces robot_driver robot_sensors robot_package \
+         ylr1d_description ylr1d_translate ylr1d_perception \
+         ylr1d_plan_nav ylr1d_plan_moveit ylr1d_decision ylr1d_hmi; do
+    if ros2 pkg prefix "$p" >/dev/null 2>&1; then
+        echo "  [通过] 包存在：$p"
+    else
+        echo "  [失败] 缺少包：$p"
+        missing=1
+    fi
+done
+[ "$missing" -eq 0 ] || { echo "[失败] 关键包缺失"; exit 1; }
+
+if ros2 launch bringup viz_only.launch.py --show-args >/dev/null 2>&1; then
+    echo "[通过] bringup/viz_only.launch.py 可解析"
+else
+    echo "[失败] bringup/viz_only.launch.py 解析失败"
+    exit 1
+fi
+echo "[通过] 通用自检完成（完整功能验证需真机 SDK 在线）"
+'
 rc=$?
 set -e
 

@@ -30,7 +30,9 @@ x-ros-env: &ros-env
   ROS2_WS: /workspace/ros2_ws
   # 健康检查期望的节点数；启动 robot.launch.py 后会拉起 3 个节点
   # （status_publisher / mode_service / status_listener）
-  ROBOT_EXPECT_NODES: ${ROBOT_EXPECT_NODES:-2}
+  # 真机栈节点数取决于硬件与 SDK 是否在线，默认 0 = 只校验 ros2 CLI 可用；
+  # 需要严格校验时在 docker/.env 设置 ROBOT_EXPECT_NODES=<节点数>。
+  ROBOT_EXPECT_NODES: ${ROBOT_EXPECT_NODES:-0}
 
 services:
   # ---------------------------------------------------------------------------
@@ -40,9 +42,9 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-      target: runtime
+      target: robot
       args: *build-args
-    image: ${IMAGE_NAME:-robot-ros2}:${TAG_PREFIX:-humble}-runtime
+    image: ${IMAGE_NAME:-robot-ros2}:${TAG_PREFIX:-humble}-robot
     container_name: robot-ros2-runtime
     init: true
     network_mode: host
@@ -55,8 +57,9 @@ services:
     volumes:
       - ..:/workspace
       - ../logs:/var/log/robot
-    # 启动入口：由 ros_entrypoint.sh 加载 ROS 环境与 install overlay 后执行
-    command: ["ros2", "launch", "robot_bringup", "robot.launch.py"]
+    # 启动入口：真机栈（无 GUI）。rviz/hmi 关闭——树莓派无桌面。
+    # 需要 RViz2 时改用 docker/docker-compose.viz.yml（浏览器 noVNC）。
+    command: ["ros2", "launch", "bringup", "real_robot_decision.launch.py", "rviz:=false", "hmi:=false"]
     healthcheck:
       test: ["CMD", "/usr/local/bin/healthcheck.sh"]
       interval: 15s
