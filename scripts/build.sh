@@ -30,6 +30,7 @@ CLEAN=0
 REBUILD_IMAGE=0
 ROSDEP=0
 COPY_INSTALL=0
+WITH_GAZEBO=0
 PASSTHROUGH=()
 COLCON_EXTRA=()
 BUILD_IMAGE=""
@@ -40,12 +41,17 @@ while [ $# -gt 0 ]; do
         --rebuild-image)  REBUILD_IMAGE=1; shift ;;
         --rosdep)         ROSDEP=1; shift ;;
         --copy-install)   COPY_INSTALL=1; shift ;;
+        --with-gazebo)    WITH_GAZEBO=1; shift ;;
         --yes|-y)         ASSUME_YES=1; shift ;;
         --image)          BUILD_IMAGE="${2:?--image 需要镜像名}"; shift 2 ;;
         --packages-select)
-            [ $# -ge 2 ] || die "--packages-select 需要包名"
-            COLCON_EXTRA+=(--packages-select "$2")
-            shift 2 ;;
+            # 支持一次选多个包：--packages-select a b c（直到遇到下一个 - 开头的参数）
+            shift
+            [ $# -ge 1 ] || die "--packages-select 需要包名"
+            while [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; do
+                COLCON_EXTRA+=(--packages-select "$1")
+                shift
+            done ;;
         --)               shift; PASSTHROUGH=("$@"); break ;;
         -h|--help)        usage; exit 0 ;;
         *)                die "未知参数：$1（使用 --help 查看用法）" ;;
@@ -57,10 +63,23 @@ ensure_docker
 load_env
 acquire_lock "build"
 
+# 仿真镜像（*-sim）默认构建 Gazebo 三包；普通镜像默认跳过
+# （真机栈镜像里没有 Gazebo 依赖，构建 plant/bringup/test 会失败）
+if [ -n "${BUILD_IMAGE}" ] && printf '%s' "${BUILD_IMAGE}" | grep -q 'sim'; then
+    WITH_GAZEBO=1
+fi
+SKIP_PKGS=""
+if [ "${WITH_GAZEBO}" -eq 0 ]; then
+    SKIP_PKGS="ylr1d_plant ylr1d_bringup ylr1d_test"
+fi
+
 log_step "ROS 2 工作空间编译"
 log_info "仓库：${REPO_ROOT}"
 log_info "宿主机架构：$(host_arch_raw)（归一化 $(host_arch)）"
 log_info "ROS 域 ID：${ROS_DOMAIN_ID}（编译阶段不影响通信，仅保持一致）"
+if [ -n "${SKIP_PKGS}" ]; then
+    log_info "跳过 Gazebo 仿真包：${SKIP_PKGS}（需要时加 --with-gazebo，或使用 sim 镜像）"
+fi
 
 # 1) 镜像就绪
 if [ -n "${BUILD_IMAGE}" ]; then
@@ -128,12 +147,14 @@ if [ -n "${BUILD_IMAGE}" ]; then
     # 自定义镜像（如真机栈 robot 镜像）：直接 docker run，走镜像自带 ENTRYPOINT（自动 source ROS）
     set +e
     docker run --rm -v "${REPO_ROOT}:/workspace" -w /workspace \
+        -e "COLCON_SKIP=${SKIP_PKGS}" \
         "${BUILD_USER_ARGS[@]}" "${BUILD_IMAGE}" "${BUILD_CMD[@]}"
     rc=$?
     set -e
 else
     set +e
-    compose_runtime run --rm --no-deps -T "${BUILD_USER_ARGS[@]}" builder "${BUILD_CMD[@]}"
+    compose_runtime run --rm --no-deps -T -e "COLCON_SKIP=${SKIP_PKGS}" \
+        "${BUILD_USER_ARGS[@]}" builder "${BUILD_CMD[@]}"
     rc=$?
     set -e
 fi

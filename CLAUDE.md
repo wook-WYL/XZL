@@ -98,8 +98,8 @@ bash scripts/deploy.sh --yes --retries 3
 
 - **镜像分层**：`base`（ROS 运行时）→ `dev`（编译工具）→ `runtime`（瘦身，树莓派）→
   `robot`（真机栈：RViz2/MoveIt2/Nav2/Qt5）→ `robot-gui`（Xvfb+noVNC 可视化）。
-- **真机栈不构建 Gazebo**：`ylr1d_plant` / `ylr1d_bringup` / `ylr1d_test` 已加 `COLCON_IGNORE`
-  （与 `YLR1D_ROS2/README.md` 第七节一致）。
+- **Gazebo 三包按需构建**：`ylr1d_plant` / `ylr1d_bringup` / `ylr1d_test`
+  默认由 `--packages-skip` 排除（真机栈）；仿真用 `--with-gazebo` + `robot-ros2:humble-sim` 镜像。
 - **SDK 架构选择**：`robot_package` / `robot_driver` 的 CMake 按 `CMAKE_SYSTEM_PROCESSOR`
   选 `External_lib/RobotConSys_SDK/lib/{linux_x64|linux_aarch64}`，避免树莓派链接到 x64 库。
 - **可视化**：`bringup/viz_only.launch.py`（rsp + jsp_gui + rviz2 + 可选假 TF），
@@ -193,3 +193,29 @@ bash scripts/deploy.sh --yes --retries 3
     说明 SDK 库加载链路正常，剩余失败纯粹是控制器不在线。
   - 因此两种模式都可用：开发用 symlink（改代码即生效）+ 部署用 copy（可回滚、SDK 直连）；
     切换模式时若 build/ 是另一模式配置的，需删除对应包的 build/install 后再编。
+
+### R4 · 2026-12-05 · 开发手册 + 仿真镜像 + 文档时效性整理
+
+- **目标**：输出详细《开发手册》；说明容器内 RViz 显示原理与 Gazebo 仿真开发；说明树莓派联动；更新旧文档并注释过时内容。
+- **动作**：
+  1. 新增 `docs/开发手册.md`（9 章：环境/镜像体系/launch 详解/日常开发/RViz 原理/仿真/树莓派/FAQ/速查卡）；
+  2. 新增 `docker/Dockerfile.sim`（基于 `robot-gui` 追加 Gazebo Classic 11 + gazebo_ros/ros2_control），
+     避免主 Dockerfile 缓存失效时重扫 base/dev/robot 层；
+  3. 新增 `docker/docker-compose.sim.yml`（Gazebo + RViz 同时可见，`shm_size: 1gb`）；
+  4. `build.sh` 新增 `--with-gazebo`；`build_in_container.sh` 支持 `COLCON_SKIP`；
+     移除三个 Gazebo 包的 `COLCON_IGNORE`，改由构建参数控制；
+  5. 旧文档（00~08）加"文档时效性 2026-12-05"横幅，并用 HTML 注释包裹过时段落
+     （02 的 3 包表、05 的演示开发流程、07 的 robot_demo 自检说明、04 的演示验证命令）。
+- **问题**：`gazebo11`/`libgazebo11-dev` 是 OSRF 源命名，Ubuntu jammy 是 `gazebo`/`libgazebo-dev`；
+  BuildKit 缓存被清理后主 Dockerfile 的 sim 阶段会重扫前序层 → 改为独立 `Dockerfile.sim`。
+- **结果（仿真）**：
+  - `robot-ros2:humble-sim` 构建成功 **4.91 GB**；`gzserver --version` → 11.10.2；
+  - `ylr1d_plant` 编译 4min17s、`ylr1d_bringup` 2min2s（必须先编 plant）；
+  - 无界面启动 `gazebo_position.launch.py`：gzserver 起、**`Successfully spawned entity [ylr1d]`**；
+  - `gazebo_ros2_control` 控制器**未通**：`Couldn't parse parameter override rule: '--param robot_description:=<xml'`
+    （rcl 参数解析不处理含空格的大 XML；需改 `--params-file`，本轮未做）；
+  - 内置模型路径已补 `/usr/share/gazebo-11/models`（需重建镜像验证）。
+- **遗留**：
+  - Gazebo 的 ros2_control 闭环待修（改 `--params-file` 传 robot_description）；
+  - `ylr1d_test` 包因 vendor `.gitignore` 排除数据文件，编译失败（仿真闭环不依赖）；
+  - 真机端到端动作仍受控制器离线限制。

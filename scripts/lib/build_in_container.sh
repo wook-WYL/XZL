@@ -83,6 +83,13 @@ COLCON_FLAGS=(
     "-DTARGET_PLATFORM=${TARGET_PLATFORM}"
 )
 
+# 可选：按需排除包（真机栈默认排除 Gazebo 三包；仿真构建传空）
+if [ -n "${COLCON_SKIP:-}" ]; then
+    # shellcheck disable=SC2206  # 需要按空格拆成多个包名
+    COLCON_FLAGS+=(--packages-skip ${COLCON_SKIP})
+    log "跳过包：${COLCON_SKIP}"
+fi
+
 if [ "${SYMLINK_INSTALL}" -eq 1 ]; then
     COLCON_FLAGS+=(--symlink-install)
     log "安装方式：symlink-install（开发用，源码改动立即生效）"

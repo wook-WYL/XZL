@@ -6,6 +6,11 @@
 
 ---
 
+> [!warning] 文档时效性（2026-12-05）
+> 本文写于「演示包」时期（`robot_interfaces` / `robot_bringup` / `robot_demo`）。
+> 这三个包已在接入真机包 `YLR1D_ROS2` 时删除，文中相关命令与接口**已失效**；
+> 过时段落已用 HTML 注释包裹（渲染时隐藏）。
+> 最新开发流程见 **[开发手册](开发手册.md)**。
 ## 一、涉及的四层网络
 
 ```
@@ -83,6 +88,7 @@ ROS_LOCALHOST_ONLY=0
 
 ## 四、本阶段如何验证通信正常
 
+<!-- 已过时（演示包已删除，以下以 /robot/status 为例）：
 ```bash
 # 1) 容器内节点数与话题
 scripts/status.sh
@@ -99,6 +105,7 @@ docker compose -f docker/docker-compose.yml exec runtime \
   bash -c 'source /opt/ros/humble/setup.bash && ros2 service list | grep set_mode'
 ```
 
+已过时内容结束 -->
 预期结果（实测）：`/robot/status` 稳定 2.00 Hz，`/robot/set_mode` 存在且可调用，
 自检脚本退出码 0。
 

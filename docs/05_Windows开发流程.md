@@ -4,6 +4,11 @@
 
 ---
 
+> [!warning] 文档时效性（2026-12-05）
+> 本文写于「演示包」时期（`robot_interfaces` / `robot_bringup` / `robot_demo`）。
+> 这三个包已在接入真机包 `YLR1D_ROS2` 时删除，文中相关命令与接口**已失效**；
+> 过时段落已用 HTML 注释包裹（渲染时隐藏）。
+> 最新开发流程见 **[开发手册](开发手册.md)**。
 ## 一、一次性准备
 
 | 组件 | 要求 | 检查命令 |
@@ -77,6 +82,7 @@ bash scripts/logs.sh           # 看日志
 
 ---
 
+<!-- 已过时（R3 起演示包已删除，以下流程以 robot_demo 为例）：
 ## 四、日常开发循环
 
 ```
@@ -128,6 +134,7 @@ gdb --args /workspace/ros2_ws/install/robot_interfaces/lib/robot_interfaces/<可
 
 ---
 
+已过时内容结束 -->
 ## 五、Windows 侧常见问题
 
 | 现象 | 原因 | 处理 |
@@ -160,9 +167,11 @@ git status                    # 确认 build/install/log 未被加入
 
 ---
 
+<!-- 已过时（演示包已删除）：
 ## 七、与演示/答辩相关的建议
 
 - 演示"热修改"：改 `status_listener.py` 的日志 → `docker restart` → 日志立刻变化；
 - 演示"安全部署"：在树莓派侧把 `publish_rate` 改成 4.0 提交 → `deploy.sh` 自检失败 →
   自动回滚 → `smoke-test.sh` 仍显示 2.00 Hz（这一条已实测，见进度文档）；
 - 演示"跨架构限制"：故意把另一架构的 `install` 拷入 → `scripts/start.sh` 直接拒绝。
+已过时内容结束 -->

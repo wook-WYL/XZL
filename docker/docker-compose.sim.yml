@@ -1,0 +1,60 @@
+# =============================================================================
+# 仿真编排（Gazebo Classic + 框架仿真栈 + RViz2，仅 amd64 开发机）
+# -----------------------------------------------------------------------------
+# 用途：在容器里跑框架自带的 Gazebo 仿真（ylr1d_plant + ylr1d_bringup），
+#       浏览器通过 noVNC 同时看到 Gazebo 与 RViz2 画面。
+#
+# 前置：
+#   1. 已有真机栈可视化镜像：
+#        docker build -f docker/Dockerfile --target robot-gui \
+#          --build-arg APT_MIRROR=mirrors.aliyun.com \
+#          --build-arg ROS_MIRROR=mirrors.aliyun.com \
+#          -t robot-ros2:humble-robot-gui .
+#   2. 基于它构建仿真镜像（只追加 Gazebo 一层）：
+#        docker compose -f docker/docker-compose.sim.yml build
+#   3. 编译含仿真包的工作空间：
+#        bash scripts/build.sh --with-gazebo --image robot-ros2:humble-sim
+#
+# 用法：
+#   docker compose -f docker/docker-compose.sim.yml up -d
+#   浏览器：http://localhost:6080/vnc.html?autoconnect=1&resize=scale
+#
+# 说明：Gazebo Classic 无 arm64 官方包，树莓派不适用本编排。
+# =============================================================================
+name: robot-ros2-sim
+
+services:
+  sim:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.sim
+      args:
+        BASE_IMAGE: ${IMAGE_NAME:-robot-ros2}:${TAG_PREFIX:-humble}-robot-gui
+        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+        ROS_MIRROR: ${ROS_MIRROR:-mirrors.aliyun.com}
+    image: ${IMAGE_NAME:-robot-ros2}:${TAG_PREFIX:-humble}-sim
+    container_name: robot-ros2-sim
+    init: true
+    shm_size: "1gb"          # Gazebo 需要较大的 /dev/shm，否则易崩
+    ports:
+      - "${VNC_PORT:-6080}:6080"
+    working_dir: /workspace/ros2_ws
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-30}
+      ROS_LOCALHOST_ONLY: "1"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      QT_X11_NO_MITSHM: "1"
+      VNC_RESOLUTION: ${VNC_RESOLUTION:-1600x900x24}
+      ROS2_WS: /workspace/ros2_ws
+      GAZEBO_MODEL_PATH: /workspace/ros2_ws/src:/opt/ros/humble/share:/usr/share/gazebo-11/models:/usr/share/gazebo-11
+      GAZEBO_RESOURCE_PATH: /workspace/ros2_ws/src:/opt/ros/humble/share:/usr/share/gazebo-11:/usr/share/gazebo-11/media
+    volumes:
+      - ..:/workspace
+      - ../logs:/var/log/robot
+    # 一键启动框架仿真闭环（物理层 + 感知层 + 控制层/算法层 + HMI + RViz）
+    command:
+      - ros2
+      - launch
+      - ylr1d_bringup
+      - bringup_control.launch.py
+    restart: "no"

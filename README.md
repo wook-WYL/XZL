@@ -39,7 +39,7 @@
 | 两个平台各自编译 | `ros2_ws/.build-arch` 架构标记，跨架构复用产物直接报错 |
 | 源码挂载、改代码不重建镜像 | `docker/docker-compose*.yml` 挂载仓库根到 `/workspace` |
 | 运行中的机器人不被静默覆盖 | `start.sh` 拒绝重复启动；`deploy.sh` 编译失败不触碰运行版本 |
-| 无桌面运行 | 运行镜像不含 RViz2；自检靠 `ros2 run robot_demo selftest` 退出码 |
+| 无桌面运行 | 树莓派不装桌面；RViz 用容器内 Xvfb + noVNC，浏览器观看 |
 | 不提前实现自动化 | 第一阶段仅手动 `deploy.sh`，无 CI/CD、无跨主机 DDS 配置 |
 
 ---
@@ -49,19 +49,26 @@
 ```
 xzl/
 ├── docker/                      # 镜像与编排
-│   ├── Dockerfile               # 多阶段：base → dev → runtime（多架构）
+│   ├── Dockerfile               # 多阶段：base → dev → runtime → robot → robot-gui
+│   ├── Dockerfile.sim           # 基于 robot-gui 追加 Gazebo（仿真）
 │   ├── ros_entrypoint.sh        # 容器入口：加载 ROS 与 overlay
-│   ├── healthcheck.sh           # 健康检查
-│   ├── docker-compose.yml       # 运行模式（树莓派部署）
+│   ├── healthcheck.sh           # 健康检查（兼容两种 DDS 分组）
+│   ├── viz_entrypoint.sh        # Xvfb + x11vnc + noVNC 入口
+│   ├── docker-compose.yml       # 运行模式（树莓派，无 GUI）
 │   ├── docker-compose.dev.yml   # 开发模式（Dev Containers）
+│   ├── docker-compose.viz.yml   # 可视化模式（浏览器看 RViz2/HMI）
+│   ├── docker-compose.sim.yml   # 仿真模式（Gazebo + RViz2）
 │   └── .env.example             # 环境变量模板
 ├── .devcontainer/
 │   └── devcontainer.json        # VS Code / Cursor 一键进入容器
 ├── ros2_ws/
 │   └── src/
-│       ├── robot_interfaces/    # 消息与服务定义（CMake 包）
-│       ├── robot_bringup/       # 统一启动入口与参数（CMake 包）
-│       └── robot_demo/          # 状态节点、监听节点、在线自检（Python 包）
+│       └── YLR1D_ROS2/          # 真机控制包（双机械臂 + 全向底盘 + 升降躯干）
+│           ├── src/bringup/     # 真机启动入口（real_robot_*.launch.py、viz_only）
+│           ├── src/drivers/     # robot_driver / robot_sensors / robot_package(SDK)
+│           ├── src/interfaces/  # robot_interfaces
+│           ├── src/ThirdParty/  # 厂商框架（description/plan/hmi/decision/plant…）
+│           └── External_lib/    # RobotConSys SDK（x64 + aarch64）
 ├── scripts/                     # 统一运维脚本（bash，Linux 宿主执行）
 │   ├── lib/common.sh            # 公共库
 │   ├── lib/build_in_container.sh
@@ -151,6 +158,7 @@ bash scripts/deploy.sh         # 拉取 → 编译 → 切换 → 重启 → 自
 
 | 文档 | 内容 |
 |---|---|
+| **[docs/开发手册.md](docs/开发手册.md)** | **必读**：日常开发/启动文件/RViz 显示/Gazebo 仿真/树莓派联动全流程 |
 | [docs/00_实施进度.md](docs/00_实施进度.md) | 四阶段进度与验收证据 |
 | [docs/01_环境检查报告.md](docs/01_环境检查报告.md) | 实测环境数据与结论 |
 | [docs/02_架构设计.md](docs/02_架构设计.md) | 分层架构、目录规约、模块规划 |

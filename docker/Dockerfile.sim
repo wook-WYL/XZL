@@ -1,0 +1,76 @@
+# =============================================================================
+# 仿真镜像 Dockerfile（Gazebo Classic + 框架仿真栈依赖）
+# -----------------------------------------------------------------------------
+# 为什么单独一个文件：
+#   主 Dockerfile 是"从零构建"的完整链路（base→dev→runtime→robot→robot-gui），
+#   而 Gazebo 只是在真机栈镜像之上**追加**一层依赖。BuildKit 缓存被清理后，
+#   用主 Dockerfile 的 sim 阶段会把 base/dev/robot/gui 全部重扫一遍（很慢）。
+#   这里直接 FROM 已构建好的 robot-gui 镜像，只装 Gazebo，构建时间从 ~40 分钟降到 ~10 分钟。
+#
+# 前置：
+#   docker build -f docker/Dockerfile --target robot-gui \
+#     --build-arg APT_MIRROR=mirrors.aliyun.com \
+#     --build-arg ROS_MIRROR=mirrors.aliyun.com \
+#     -t robot-ros2:humble-robot-gui .
+#
+# 构建：
+#   docker build -f docker/Dockerfile.sim \
+#     --build-arg ROS_MIRROR=mirrors.aliyun.com \
+#     -t robot-ros2:humble-sim .
+#
+# 说明：Gazebo Classic（gazebo11）无 arm64 官方包，仅用于 amd64 开发机仿真。
+# =============================================================================
+ARG BASE_IMAGE=robot-ros2:humble-robot-gui
+FROM ${BASE_IMAGE}
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG ROS_MIRROR="mirrors.aliyun.com"
+ARG USERNAME=ros
+ARG APT_MIRROR=""
+
+USER root
+
+# 可选：替换 apt 源（若基础镜像已用国内源则可省略）
+RUN set -eux; \
+    if [ -n "${APT_MIRROR}" ]; then \
+        for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+            [ -f "$f" ] || continue; \
+            sed -i "s|http://archive.ubuntu.com/ubuntu|http://${APT_MIRROR}/ubuntu|g; \
+                    s|http://security.ubuntu.com/ubuntu|http://${APT_MIRROR}/ubuntu|g; \
+                    s|http://ports.ubuntu.com/ubuntu-ports|http://${APT_MIRROR}/ubuntu-ports|g" "$f"; \
+        done; \
+    fi; \
+    if [ -n "${ROS_MIRROR}" ]; then \
+        for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+            [ -f "$f" ] || continue; \
+            sed -i "s|packages.ros.org|${ROS_MIRROR}|g" "$f"; \
+        done; \
+    fi
+
+# Gazebo Classic 11 + ROS 2 桥接/控制插件 + 调试工具
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        gazebo \
+        libgazebo-dev \
+        ros-humble-gazebo-ros \
+        ros-humble-gazebo-ros-pkgs \
+        ros-humble-gazebo-ros2-control \
+        ros-humble-gazebo-plugins \
+        ros-humble-gazebo-msgs \
+        mesa-utils \
+        xterm \
+    && rm -rf /var/lib/apt/lists/*
+
+# Gazebo 资源搜索路径：框架 world/model 在工作空间 src 与 description share 下，
+# 具体路径由 launch 再注入；这里给通用默认，避免 "model not found"。
+ENV GAZEBO_MODEL_PATH=/opt/ros/humble/share:/workspace/ros2_ws/src:/usr/share/gazebo-11/models:/usr/share/gazebo-11 \
+    GAZEBO_RESOURCE_PATH=/opt/ros/humble/share:/workspace/ros2_ws/src:/usr/share/gazebo-11:/usr/share/gazebo-11/media \
+    GAZEBO_MODEL_DATABASE_URI="" \
+    LIBGL_ALWAYS_SOFTWARE=1
+
+# 校验：把版本写进构建日志（不设 DISPLAY 时 gzserver 可能返回非 0，故不致命）
+RUN gzserver --version 2>&1 | head -2 || true
+
+USER ${USERNAME}
+
+CMD ["bash"]
