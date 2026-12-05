@@ -94,6 +94,10 @@ else
     export COLCON_HOME="${COLCON_HOME_ISOLATED}"
     log "安装方式：复制式 install（部署用，产物为不可变快照）"
     log "已隔离 COLCON_HOME=${COLCON_HOME}，确保不受外部 colcon 默认配置影响"
+    # 2026-12-05 实测：仅不加 --symlink-install 不够——CMakeCache 里的
+    # AMENT_CMAKE_SYMLINK_INSTALL 仍为 ON，install 依旧生成符号链接。
+    # 必须显式关闭；若 build/ 是用 symlink 模式配置的，最好配合 --clean 或删除对应 build 目录。
+    COLCON_FLAGS+=(-DAMENT_CMAKE_SYMLINK_INSTALL=OFF)
 fi
 
 colcon build "${COLCON_FLAGS[@]}" "${COLCON_ARGS[@]}"

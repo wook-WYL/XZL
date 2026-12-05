@@ -182,5 +182,14 @@ bash scripts/deploy.sh --yes --retries 3
 - **未验证（受硬件限制）**：
   - RobotConSys 控制器 `172.22.224.1:8109` 不在当前网络，节点会持续重连，
     因此决策/MoveIt/Nav2 的**端到端动作**无法验证；TF 中 `map` 与 `Link_Base` 不连通属预期；
-  - Pi 上未跑 GUI（无桌面），RViz 验证在 Windows 容器内完成；
-  - 全量复制式安装在 Pi 上尚未重跑（当前为 symlink 安装 + 环境变量覆盖，功能等价）。
+  - Pi 上未跑 GUI（无桌面），RViz 验证在 Windows 容器内完成。
+
+- **补充（同日收尾）**：
+  - 本机复制式全量重编完成：`734s`，15 包；`--copy-install` 原本无效（CMakeCache 里
+    `AMENT_CMAKE_SYMLINK_INSTALL` 仍为 ON），已在 `build_in_container.sh` 显式传
+    `-DAMENT_CMAKE_SYMLINK_INSTALL=OFF`，并单包验证：安装件由符号链接变为**普通文件**；
+  - 复制式安装下 `ros2 run robot_driver robot_driver` 日志只剩
+    `RobotConSys connect failed (172.22.224.1:8109)`，**不再出现 `openLib failed`**，
+    说明 SDK 库加载链路正常，剩余失败纯粹是控制器不在线。
+  - 因此两种模式都可用：开发用 symlink（改代码即生效）+ 部署用 copy（可回滚、SDK 直连）；
+    切换模式时若 build/ 是另一模式配置的，需删除对应包的 build/install 后再编。
