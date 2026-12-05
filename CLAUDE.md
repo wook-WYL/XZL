@@ -145,5 +145,26 @@ bash scripts/deploy.sh --yes --retries 3
   5. 清理：移除 ThirdParty 嵌套 `.git`（厂商快照）、删除 `External_lib/.../example/build`
      陈旧 CMake 缓存（内含 `/mnt/ros_ws` 绝对路径）；`colcon_build.sh` 改为路径无关；
   6. 取消忽略 `External_lib`（树莓派需要 aarch64 SDK）；给 Gazebo 三包加 `COLCON_IGNORE`。
-- **结果**：（见下方 R3 结果）
-- **遗留**：（见下方 R3 遗留）
+- **结果**：
+  - **本机 amd64**：`robot` 镜像 4.11GB、`robot-gui` 4.2GB 构建成功；
+    工作空间 **15 个包全部编译通过**（`Summary: 15 packages finished [21min 54s]`）；
+  - **RViz2 显示**：容器内 Xvfb + noVNC 方案验证成功，机器人模型、TF、三个业务面板
+    （Nav/Moveit/DecisionStatusPanel）全部正常渲染，截图存于 `docs/assets/rviz_viz.png`；
+  - **路径审计**：确认并修复 5 类问题（SDK 架构、find_library、hmi 依赖、构建脚本硬编码、
+    陈旧 CMake 缓存），详见 `docs/10_路径与依赖审计.md`；
+  - **同步**：GitHub 推送成功（`1f84a88`，68MB SDK 库仅体积告警）；
+    树莓派经 `git bundle`（63.6MB）快进合并到同一提交，并成功拉取 arm64 基础镜像。
+- **问题**：
+  1. Docker Desktop 32 CPU/8GB 下 colcon 默认并发导致 OOM、引擎返回 500 → 限制并发（3×2）；
+  2. `-DTARGET_PLATFORM` 误放到 `--cmake-args` 之外 → 参数成组传入；
+  3. `robot_package` 的 `find_library` 仍指 `SDK_ROOT/lib` → 改 `SDK_LIB_DIR`；
+  4. `ylr1d_hmi` 漏声明 `ylr1d_decision` → 并发顺序错、配置失败 → 补依赖；
+  5. 旧演示包残留 CMake 缓存与新同名包冲突 → `--clean`；
+  6. 树莓派 `apt` 源域名是 `ports.ubuntu.com`，镜像替换只覆盖了 `archive.ubuntu.com`
+     （已补规则，但 `dev` 阶段在 `robot` 阶段之前，仍走默认源，属已知取舍）；
+  7. `viz_only.launch.py` 初版让 GUI/非 GUI 两个 joint_state_publisher 同时启动 →
+     用 `UnlessCondition` 修正。
+- **遗留**：
+  - 树莓派 `robot` 镜像正在原生构建，编译验证见下一轮记录；
+  - `libRobSoft.so` 68MB 触发 GitHub 体积告警（<100MB 限制，可正常推送）；
+  - Gazebo 仿真三包（plant/bringup/test）按约定不构建，若要做 Gazebo 仿真需另建镜像阶段。

@@ -161,10 +161,59 @@ bash scripts/deploy.sh         # 拉取 → 编译 → 切换 → 重启 → 自
 | [docs/07_脚本使用说明.md](docs/07_脚本使用说明.md) | 各脚本参数、退出码与安全约束 |
 | [docs/08_技术决策记录.md](docs/08_技术决策记录.md) | 关键架构决策与取舍 |
 | [docs/09_未验证项与已知问题.md](docs/09_未验证项与已知问题.md) | 未验证功能与待办（诚实清单） |
+| [docs/10_路径与依赖审计.md](docs/10_路径与依赖审计.md) | YLR1D_ROS2 的硬编码/架构/依赖问题与修复 |
+| [CLAUDE.md](CLAUDE.md) | 项目工作手册与逐轮日志（给后续会话/协作者） |
 
 ---
 
-## 7. 状态声明
+## 7. 真机控制包 YLR1D_ROS2
+
+`ros2_ws/src/YLR1D_ROS2` 是真实机器人控制包（双机械臂 + 全向底盘 + 升降躯干），
+自带厂商框架 `src/ThirdParty/YLR1D_Controller` 与 RobotConSys SDK。
+
+### 7.1 编译（需要 `robot` 镜像）
+
+```bash
+# 构建真机栈镜像（国内建议用镜像源，实测快 6 倍）
+docker build -f docker/Dockerfile --target robot \
+  --build-arg APT_MIRROR=mirrors.aliyun.com \
+  --build-arg ROS_MIRROR=mirrors.aliyun.com \
+  -t robot-ros2:humble-robot .
+
+# 编译（Windows 侧 9p 限制，脚本会自动以 root 在容器内构建）
+bash scripts/build.sh --image robot-ros2:humble-robot
+```
+
+### 7.2 RViz2 可视化（Windows 浏览器查看）
+
+容器内没有 X 显示，因此用"虚拟显示 + 浏览器 VNC"：
+
+```bash
+docker build -f docker/Dockerfile --target robot-gui \
+  --build-arg APT_MIRROR=mirrors.aliyun.com \
+  --build-arg ROS_MIRROR=mirrors.aliyun.com \
+  -t robot-ros2:humble-robot-gui .
+
+docker compose -f docker/docker-compose.viz.yml up -d --no-build
+# 浏览器打开：http://localhost:6080/vnc.html?autoconnect=1&resize=scale
+```
+
+默认启动 `bringup/viz_only.launch.py`（rsp + joint_state_publisher_gui + RViz2），
+不依赖 SDK / Gazebo，用于查看模型、TF 与关节滑杆。
+
+![RViz2 容器内渲染验证](docs/assets/rviz_viz.png)
+
+> 截图由容器内 `import -window root` 捕获（1600×900），用于在无物理显示器的
+> 环境下证明"模型 + TF + 面板确实渲染成功"。
+
+### 7.3 与框架（Gazebo 仿真）的关系
+
+真机栈不构建 `ylr1d_plant` / `ylr1d_bringup` / `ylr1d_test`（它们依赖 Gazebo），
+已加 `COLCON_IGNORE`；真机启动入口是 `bringup` 包下的 `real_robot_*.launch.py`。
+
+---
+
+## 8. 状态声明
 
 - **开发机（Windows/WSL2，amd64）实测**：镜像构建、`colcon build`、话题/服务通信、在线自检、
   脚本启停与状态、热修改、单元测试。

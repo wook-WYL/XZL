@@ -30,7 +30,7 @@ import sys
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -93,7 +93,8 @@ def generate_launch_description():
         executable="joint_state_publisher",
         output="screen",
         parameters=[{"use_gui": False}],
-        condition=IfCondition(LaunchConfiguration("use_gui", default="true")),
+        # 只在 use_gui:=false 时启动，避免与 GUI 版同时发布 /joint_states（重复发布会导致 TF 抖动）
+        condition=UnlessCondition(LaunchConfiguration("use_gui")),
     )
 
     static_map_odom = Node(

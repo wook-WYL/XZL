@@ -239,7 +239,9 @@ RUN set -eux; \
         for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
             [ -f "$f" ] || continue; \
             sed -i "s|http://archive.ubuntu.com/ubuntu|http://${APT_MIRROR}/ubuntu|g; \
-                    s|http://security.ubuntu.com/ubuntu|http://${APT_MIRROR}/ubuntu|g" "$f"; \
+                    s|http://security.ubuntu.com/ubuntu|http://${APT_MIRROR}/ubuntu|g; \
+                    s|http://ports.ubuntu.com/ubuntu-ports|http://${APT_MIRROR}/ubuntu-ports|g; \
+                    s|http://ports.ubuntu.com|http://${APT_MIRROR}/ubuntu-ports|g" "$f"; \
         done; \
     fi; \
     if [ -n "${ROS_MIRROR}" ]; then \
