@@ -1,12 +1,14 @@
 <?xml version="1.0"?>
 <robot name="ylr1d">
   <group name="torso">
+    <chain base_link="Link_Base" tip_link="Link_Body4"/>
     <joint name="Joint_Base_to_Body1"/>
     <joint name="Joint_Body1_to_Body2"/>
     <joint name="Joint_Body2_to_Body3"/>
     <joint name="Joint_Body3_to_Body4"/>
   </group>
   <group name="left_arm">
+    <chain base_link="Link_Body2" tip_link="Link_LeftArm7"/>
     <joint name="Joint_Body2_to_LeftArm1"/>
     <joint name="Joint_LeftArm1_to_LeftArm2"/>
     <joint name="Joint_LeftArm2_to_LeftArm3"/>
@@ -16,6 +18,7 @@
     <joint name="Joint_LeftArm6_to_LeftArm7"/>
   </group>
   <group name="right_arm">
+    <chain base_link="Link_Body2" tip_link="Link_RightArm7"/>
     <joint name="Joint_Body2_to_RightArm1"/>
     <joint name="Joint_RightArm1_to_RightArm2"/>
     <joint name="Joint_RightArm2_to_RightArm3"/>
@@ -24,8 +27,41 @@
     <joint name="Joint_RightArm5_to_RightArm6"/>
     <joint name="Joint_RightArm6_to_RightArm7"/>
   </group>
-  <end_effector name="left_gripper" parent_link="Link_LeftArm7" group="left_arm"/>
-  <end_effector name="right_gripper" parent_link="Link_RightArm7" group="right_arm"/>
+  <group name="left_gripper">
+    <joint name="Joint_LeftArm7_to_LeftFinger1"/>
+    <joint name="Joint_LeftArm7_to_LeftFinger2"/>
+  </group>
+  <group name="right_gripper">
+    <joint name="Joint_RightArm7_to_RightFinger1"/>
+    <joint name="Joint_RightArm7_to_RightFinger2"/>
+  </group>
+  <end_effector name="left_gripper" parent_link="Link_LeftArm7" group="left_gripper"/>
+  <end_effector name="right_gripper" parent_link="Link_RightArm7" group="right_gripper"/>
+
+  <group_state name="home" group="torso">
+    <joint name="Joint_Base_to_Body1" value="0"/>
+    <joint name="Joint_Body1_to_Body2" value="0"/>
+    <joint name="Joint_Body2_to_Body3" value="0"/>
+    <joint name="Joint_Body3_to_Body4" value="0"/>
+  </group_state>
+  <group_state name="home" group="left_arm">
+    <joint name="Joint_Body2_to_LeftArm1" value="0"/>
+    <joint name="Joint_LeftArm1_to_LeftArm2" value="0"/>
+    <joint name="Joint_LeftArm2_to_LeftArm3" value="0"/>
+    <joint name="Joint_LeftArm3_to_LeftArm4" value="0"/>
+    <joint name="Joint_LeftArm4_to_LeftArm5" value="0"/>
+    <joint name="Joint_LeftArm5_to_LeftArm6" value="0"/>
+    <joint name="Joint_LeftArm6_to_LeftArm7" value="0"/>
+  </group_state>
+  <group_state name="home" group="right_arm">
+    <joint name="Joint_Body2_to_RightArm1" value="0"/>
+    <joint name="Joint_RightArm1_to_RightArm2" value="0"/>
+    <joint name="Joint_RightArm2_to_RightArm3" value="0"/>
+    <joint name="Joint_RightArm3_to_RightArm4" value="0"/>
+    <joint name="Joint_RightArm4_to_RightArm5" value="0"/>
+    <joint name="Joint_RightArm5_to_RightArm6" value="0"/>
+    <joint name="Joint_RightArm6_to_RightArm7" value="0"/>
+  </group_state>
 
   <disable_collisions link1="Link_Base" link2="Link_RFWheelF" reason="Adjacent"/>
   <disable_collisions link1="Link_RFWheelF" link2="Link_RFWheel" reason="Adjacent"/>

@@ -30,6 +30,19 @@ controller_manager:
     right_arm_controller:
       type: forward_command_controller/ForwardCommandController
 
+    # ── 阶段1：MoveIt 轨迹控制器（control_mode:=trajectory 时启用，
+    #    与 torso/left_arm/right_arm 的 ForwardCommandController 互斥）──
+    torso_trajectory_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    left_arm_trajectory_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    right_arm_trajectory_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    left_gripper_controller:
+      type: forward_command_controller/ForwardCommandController
+    right_gripper_controller:
+      type: forward_command_controller/ForwardCommandController
+
 # ===========================================================
 # Per-controller parameters (loaded on each controller node)
 # ===========================================================
@@ -88,6 +101,85 @@ right_arm_controller:
       - Joint_RightArm4_to_RightArm5
       - Joint_RightArm5_to_RightArm6
       - Joint_RightArm6_to_RightArm7
+      - Joint_RightArm7_to_RightFinger1
+      - Joint_RightArm7_to_RightFinger2
+    interface_name: position
+
+# ===========================================================
+# 阶段1：MoveIt 直连的轨迹控制器（JointTrajectoryController）
+# 与上面的 ForwardCommandController 占用同一批 position 命令接口，
+# 两者不能同时 active。gazebo_position.launch.py 的 control_mode
+# 参数二选一：forward（默认，plant_sim 命令路径）/ trajectory
+# （MoveIt FollowJointTrajectory 直连）。控制器名与
+# ylr1d_plan_moveit/config/moveit_controllers.yaml 保持一致。
+# ===========================================================
+
+# (controller_manager 段的 type 声明见文件头追加块)
+torso_trajectory_controller:
+  ros__parameters:
+    joints:
+      - Joint_Base_to_Body1
+      - Joint_Body1_to_Body2
+      - Joint_Body2_to_Body3
+      - Joint_Body3_to_Body4
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    state_publish_rate: 50.0
+    action_monitor_rate: 20.0
+    allow_partial_joints_goal: false
+    constraints:
+      goal_time: 0.5
+      stopped_velocity_tolerance: 0.01
+
+left_arm_trajectory_controller:
+  ros__parameters:
+    joints:
+      - Joint_Body2_to_LeftArm1
+      - Joint_LeftArm1_to_LeftArm2
+      - Joint_LeftArm2_to_LeftArm3
+      - Joint_LeftArm3_to_LeftArm4
+      - Joint_LeftArm4_to_LeftArm5
+      - Joint_LeftArm5_to_LeftArm6
+      - Joint_LeftArm6_to_LeftArm7
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    state_publish_rate: 50.0
+    action_monitor_rate: 20.0
+    allow_partial_joints_goal: false
+    constraints:
+      goal_time: 0.5
+      stopped_velocity_tolerance: 0.01
+
+right_arm_trajectory_controller:
+  ros__parameters:
+    joints:
+      - Joint_Body2_to_RightArm1
+      - Joint_RightArm1_to_RightArm2
+      - Joint_RightArm2_to_RightArm3
+      - Joint_RightArm3_to_RightArm4
+      - Joint_RightArm4_to_RightArm5
+      - Joint_RightArm5_to_RightArm6
+      - Joint_RightArm6_to_RightArm7
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    state_publish_rate: 50.0
+    action_monitor_rate: 20.0
+    allow_partial_joints_goal: false
+    constraints:
+      goal_time: 0.5
+      stopped_velocity_tolerance: 0.01
+
+# trajectory 模式下夹指单独用 ForwardCommandController（不与臂轨迹冲突）
+left_gripper_controller:
+  ros__parameters:
+    joints:
+      - Joint_LeftArm7_to_LeftFinger1
+      - Joint_LeftArm7_to_LeftFinger2
+    interface_name: position
+
+right_gripper_controller:
+  ros__parameters:
+    joints:
       - Joint_RightArm7_to_RightFinger1
       - Joint_RightArm7_to_RightFinger2
     interface_name: position
