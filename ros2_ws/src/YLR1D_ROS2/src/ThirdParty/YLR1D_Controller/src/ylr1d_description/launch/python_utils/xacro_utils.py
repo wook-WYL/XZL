@@ -63,6 +63,28 @@ def resolve_yaml_refs(content: str, config_dir: str) -> str:
     return re.sub(r'\$\{([^}]+)\}', _resolve, content)
 
 
+def sanitize_robot_description(desc: str) -> str:
+    """把展开后的 URDF 净化成 gazebo_ros2_control 插件可解析的形式。
+
+    根因（阶段0）：gazebo_ros2_control 插件从 robot_state_publisher 的
+    robot_description 参数读到 URDF 后，内部把它拼成
+    ``--param robot_description:=<URDF>`` 传给 controller_manager 节点，
+    rcl 按 YAML 解析该参数值。URDF 注释中常见的 ``: ``（冒号+空格）在
+    YAML plain scalar 里是 mapping 分隔符，会触发
+    ``Couldn't parse parameter override rule``，插件加载失败、
+    controller_manager 不启动（仿真闭环未通的真因，与 launch 传参方式
+    无关，--params-file 也绕不过插件内部这一步）。
+
+    净化：删除全部 XML 注释、把标签间空白与换行压成单空格。净化后
+    字符串仍是合法 XML，且作为 YAML plain scalar 可原样往返
+    （见 test_xacro_utils.py）。
+    """
+    desc = re.sub(r"<!--.*?-->", "", desc, flags=re.S)
+    desc = re.sub(r">\s+<", "><", desc)
+    desc = re.sub(r"\s+", " ", desc)
+    return desc.strip()
+
+
 def process_xacro_to_urdf(xacro_path: str, config_dir: str,
                           controllers_yaml: str | None = None,
                           transforms: tuple = ()) -> tuple[str, str]:
@@ -88,7 +110,7 @@ def process_xacro_to_urdf(xacro_path: str, config_dir: str,
     tmp.close()
     try:
         doc = xacro.process_file(tmp.name)
-        robot_desc = doc.toxml()
+        robot_desc = sanitize_robot_description(doc.toxml())
     finally:
         os.unlink(tmp.name)
 

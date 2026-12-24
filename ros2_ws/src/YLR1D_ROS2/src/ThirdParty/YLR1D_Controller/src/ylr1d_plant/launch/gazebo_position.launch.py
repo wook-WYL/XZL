@@ -6,7 +6,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler, SetEnvironmentVariable, TimerAction
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch.event_handlers import OnShutdown
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
@@ -58,6 +58,19 @@ def generate_launch_description():
         description="Whether to launch plant own rviz2 (default true; set false to skip 3D view). "
                     "Named plant_rviz to avoid clashing with plan-layer rviz in include (launch include shares context).")
     rviz_arg = LaunchConfiguration("plant_rviz")
+
+    # 阶段1：control_mode 二选一（两类控制器占用同一批 position 命令接口，
+    # 不能同时 active）：forward=plant_sim 命令路径（默认，行为不变）；
+    # trajectory=MoveIt FollowJointTrajectory 直连（电梯按压等规划执行）。
+    declare_control_mode = DeclareLaunchArgument(
+        "control_mode", default_value="forward",
+        description="forward (ForwardCommandController, default) or "
+                    "trajectory (JointTrajectoryController for MoveIt).")
+    control_mode = LaunchConfiguration("control_mode")
+    is_trajectory = IfCondition(PythonExpression(
+        ["'", control_mode, "' == 'trajectory'"]))
+    is_forward = IfCondition(PythonExpression(
+        ["'", control_mode, "' != 'trajectory'"]))
 
     # ── Process xacro：模型资产来自 ylr1d_description，公共逻辑在
     #    ylr1d_description/launch/python_utils/xacro_utils.py ──
@@ -117,9 +130,12 @@ def generate_launch_description():
         output="screen",
     )
 
-    # Gazebo server — no --ros-args (gazebo_ros2_control plugin reads
-    # controllers.yaml via its <parameters> tag directly after patching
-    # the CLI arg parsing bug).
+    # Gazebo server — no --ros-args. gazebo_ros2_control reads
+    # controllers.yaml via its <parameters> tag and robot_description
+    # from robot_state_publisher (<robot_param_node> in the xacro).
+    # 阶段0：插件内部以 --param robot_description:=<URDF> 注入描述，
+    # URDF 注释中的 ": " 会让 rcl 的 YAML 解析失败，故描述字符串已在
+    # xacro_utils.sanitize_robot_description 中净化（去注释/压空白）。
     # P2：启动前预清理残留 gzserver/gzclient（launch 退出后 gzserver 驻留会导致
     # 重复启动报 Entity already exists）。清理**内联进 gzserver 启动命令**：
     # 顶层 ExecuteProcess 是并发的，若 pkill 与 gzserver 分离会存在竞态（pkill
@@ -188,18 +204,57 @@ def generate_launch_description():
                 executable="spawner",
                 arguments=["torso_controller", "--controller-manager-timeout", "90"],
                 output="screen",
+                condition=is_forward,
             ),
             Node(
                 package="controller_manager",
                 executable="spawner",
                 arguments=["left_arm_controller", "--controller-manager-timeout", "90"],
                 output="screen",
+                condition=is_forward,
             ),
             Node(
                 package="controller_manager",
                 executable="spawner",
                 arguments=["right_arm_controller", "--controller-manager-timeout", "90"],
                 output="screen",
+                condition=is_forward,
+            ),
+            # trajectory 模式：躯干/双臂轨迹控制器 + 夹指 forward 控制器
+            Node(
+                package="controller_manager",
+                executable="spawner",
+                arguments=["torso_trajectory_controller", "--controller-manager-timeout", "90"],
+                output="screen",
+                condition=is_trajectory,
+            ),
+            Node(
+                package="controller_manager",
+                executable="spawner",
+                arguments=["left_arm_trajectory_controller", "--controller-manager-timeout", "90"],
+                output="screen",
+                condition=is_trajectory,
+            ),
+            Node(
+                package="controller_manager",
+                executable="spawner",
+                arguments=["right_arm_trajectory_controller", "--controller-manager-timeout", "90"],
+                output="screen",
+                condition=is_trajectory,
+            ),
+            Node(
+                package="controller_manager",
+                executable="spawner",
+                arguments=["left_gripper_controller", "--controller-manager-timeout", "90"],
+                output="screen",
+                condition=is_trajectory,
+            ),
+            Node(
+                package="controller_manager",
+                executable="spawner",
+                arguments=["right_gripper_controller", "--controller-manager-timeout", "90"],
+                output="screen",
+                condition=is_trajectory,
             ),
         ],
     )
@@ -231,6 +286,7 @@ def generate_launch_description():
     ld.add_action(set_loopback)
     ld.add_action(declare_world)
     ld.add_action(declare_rviz)
+    ld.add_action(declare_control_mode)
     ld.add_action(plant_container)
     ld.add_action(start_gazebo)
     # 延迟 5s spawn 实体：等 gzserver 服务就绪（过早 spawn 会连不上服务）
